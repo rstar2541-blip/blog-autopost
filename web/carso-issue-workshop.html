@@ -1,0 +1,819 @@
+<title>카쏘 이슈 글공방</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work tool for one blogger, brisk and tidy
+   IDEA a garage work-order board: keyword in, three bays of titles, one job sheet, a done log
+   PICTURE the title board itself: three type lanes, nine candidate titles, keyword marked in each lane's colour
+   COLOUR steel ground, graphite header band, cobalt / amber / signal red for the three title types, green for done
+   TYPE Black Han Sans display + IBM Plex Sans KR text
+   LAYOUT laptop: band on top, intake + queue column left, title board and job sheet right, done log full width below; phone: stacked, queue as a chip row */
+:root{color-scheme:light dark;--bg:light-dark(#eef1f5,#0e1217);--panel:light-dark(#ffffff,#161c24);--sunk:light-dark(#f5f7fa,#11161d);--ink:light-dark(#141b24,#e7ecf3);--muted:light-dark(#566273,#9ba8b9);--line:light-dark(#d8dee6,#2a3340);--band:light-dark(#141c27,#080b10);--on:light-dark(#ffffff,#0b1220);--num:light-dark(#1f5fae,#82b2f5);--num-s:light-dark(#e3ecf8,#172843);--cur:light-dark(#9a5c06,#f2b65c);--cur-s:light-dark(#fbefdc,#33260f);--loss:light-dark(#c2311d,#ff8068);--loss-s:light-dark(#fbe5e1,#3a1913);--ok:light-dark(#18734a,#5cd197);--ok-s:light-dark(#e1f3ea,#123324)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 'IBM Plex Sans KR',system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;overflow-x:clip;margin:0}
+h1,h2,h3,h4,p{margin:0}
+button{font:inherit;color:inherit}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.boot{padding:40px max(5vw,16px);color:var(--muted)}
+.gut{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--band);color:#f3f6fa;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 26px);padding-bottom:22px}
+.top-in{display:flex;flex-wrap:wrap;gap:18px 40px;align-items:flex-end;justify-content:space-between}
+.live{display:flex;align-items:center;gap:8px;color:#c4cfdc;font-size:14px;margin-bottom:6px}
+.live i{width:9px;height:9px;border-radius:50%;background:#ff5a43;animation:pulse 2.2s ease-out infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,90,67,.55)}80%{box-shadow:0 0 0 9px rgba(255,90,67,0)}100%{box-shadow:0 0 0 0 rgba(255,90,67,0)}}
+@media(prefers-reduced-motion:reduce){.live i{animation:none}}
+h1{font:400 clamp(32px,4.6vw,46px)/1.05 'Black Han Sans','IBM Plex Sans KR',sans-serif;letter-spacing:-.01em}
+.sub{color:#aebbca;font-size:14px;margin-top:8px}
+.stats{display:grid;grid-template-columns:repeat(4,auto);gap:4px 30px;margin:0}
+.stat{display:flex;flex-direction:column-reverse}
+.stat dt{font-size:13px;color:#aebbca}
+.stat dd{margin:0;font:400 32px/1.05 'Black Han Sans',sans-serif;color:#fff;font-variant-numeric:tabular-nums}
+.stat.hot dd{color:#ff8a73}
+.main{padding-top:20px;padding-bottom:48px}
+.work{display:grid;gap:20px;align-items:start}
+@media(min-width:980px){.work{grid-template-columns:320px minmax(0,1fr)}}
+.side{display:grid;gap:16px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.panel h2{font-size:18px;font-weight:600}
+.ph{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+.count{color:var(--muted);font-size:14px}
+.muted{color:var(--muted)}
+.s{font-size:13px}
+.hint{font-size:13px;color:var(--muted);line-height:1.5}
+.intake{display:grid;gap:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:34px;padding:0 11px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-size:14px;cursor:pointer;white-space:nowrap}
+.chip:hover{border-color:var(--num)}
+.chip.on{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:600}
+input[type=text],input[type=url],input[type=date],input[type=search],textarea,select{font:inherit;font-size:16px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-height:42px;width:100%}
+textarea{resize:vertical;line-height:1.5}
+input:focus,textarea:focus,select:focus{outline:2px solid var(--num);outline-offset:0;border-color:transparent}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:0 16px;border-radius:10px;border:1px solid transparent;font-size:15px;font-weight:600;cursor:pointer;white-space:nowrap}
+.btn.sm{min-height:34px;padding:0 11px;font-size:13px}
+.btn.pri{background:var(--num);color:var(--on)}
+.btn.pri:hover{filter:brightness(1.08)}
+.btn.ghost{background:var(--panel);border-color:var(--line)}
+.btn.ghost:hover{border-color:var(--ink)}
+.btn.okb{background:var(--ok);color:var(--on)}
+.btn.danger{background:var(--loss);color:var(--on)}
+.btn:disabled{opacity:.45;cursor:not-allowed;filter:none}
+.btn:focus-visible,.chip:focus-visible,.opt:focus-visible,.qbtn:focus-visible,.day:focus-visible,.link:focus-visible{outline:2px solid var(--num);outline-offset:2px}
+.link{background:none;border:0;padding:0;color:var(--num);font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.msg{font-size:14px;color:var(--ok)}
+.alert{font-size:14px;background:var(--loss-s);color:var(--loss);border-radius:10px;padding:9px 12px;overflow-wrap:anywhere}
+.alert.soft{background:var(--cur-s);color:var(--cur)}
+.note{font-size:14px;background:var(--num-s);color:var(--num);border-radius:10px;padding:9px 12px}
+.empty{color:var(--muted);font-size:15px;padding:8px 0}
+.qlist{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-height:420px;overflow-y:auto}
+.qrow{display:flex;align-items:stretch;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.qrow.on{border:2px solid var(--num);background:var(--num-s)}
+.qbtn{flex:1;text-align:left;background:none;border:0;padding:9px 12px;cursor:pointer;display:grid;gap:1px}
+.qkw{font-weight:600;overflow-wrap:anywhere}
+.qmeta{font-size:13px;color:var(--muted)}
+.warn{font-style:normal;color:var(--loss);font-weight:600}
+.qx{border:0;background:none;color:var(--muted);width:40px;cursor:pointer;font-size:20px;border-radius:0 10px 10px 0}
+.qx:hover{color:var(--loss)}
+@media(max-width:979px){.qlist{display:flex;overflow-x:auto;max-height:none;padding-bottom:4px;scroll-snap-type:x proximity}.qrow{flex:0 0 auto;max-width:250px;scroll-snap-align:start}}
+.bench{container-type:inline-size;display:grid;gap:14px;padding:18px}
+.bh{display:flex;flex-wrap:wrap;gap:12px 20px;justify-content:space-between;align-items:flex-end}
+.bh-l{display:grid;gap:4px}
+.tagline{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;color:var(--muted)}
+.ctag{display:inline-block;padding:1px 9px;border-radius:999px;background:var(--sunk);border:1px solid var(--line);color:var(--ink);font-size:13px}
+.ctag.ex{background:var(--cur-s);border-color:transparent;color:var(--cur);font-weight:600}
+.bench .kwt{font:400 clamp(26px,3.6vw,38px)/1.1 'Black Han Sans','IBM Plex Sans KR',sans-serif;letter-spacing:-.01em;overflow-wrap:anywhere}
+.bh-r{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bh-r select{width:auto;min-width:9em}
+.srcline{font-size:14px;color:var(--muted)}
+.types{display:grid;gap:12px}
+.type.num{--tc:var(--num);--ts:var(--num-s)}
+.type.cur{--tc:var(--cur);--ts:var(--cur-s)}
+.type.loss{--tc:var(--loss);--ts:var(--loss-s)}
+.type{display:grid;gap:8px;align-content:start}
+.th{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:600;color:var(--tc)}
+.th i{width:12px;height:12px;border-radius:3px;background:var(--tc);flex:none}
+.opts{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.opt{width:100%;text-align:left;display:block;padding:11px 12px 9px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font-size:15px;line-height:1.45;cursor:pointer}
+.opt:hover{border-color:var(--tc)}
+.opt.on{border:2px solid var(--tc);padding:10px 11px 8px;background:var(--ts)}
+.opt .meta{display:flex;justify-content:space-between;gap:8px;margin-top:5px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.opt.on .meta span:last-child{color:var(--tc);font-weight:600}
+.q{font-weight:600;color:var(--tc)}
+.kit{display:grid;gap:12px;border-top:1px solid var(--line);padding-top:16px}
+.seltitle{display:grid;gap:6px}
+.seltitle label{font-weight:600;font-size:15px}
+.trow{display:flex;gap:8px}
+.trow input{font-weight:600}
+.checks{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px;font-size:13px}
+.checks li{padding:2px 9px;border-radius:999px}
+.checks .ok{background:var(--ok-s);color:var(--ok)}
+.checks .bad{background:var(--loss-s);color:var(--loss);font-weight:600}
+.kit-h{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;margin-top:4px}
+.kit-h h3{font-size:17px}
+.kit-tools{display:flex;flex-wrap:wrap;gap:8px}
+.kit-grid{display:grid;gap:12px}
+.blk{border:1px solid var(--line);border-radius:12px;background:var(--sunk);padding:14px;display:flex;flex-direction:column;gap:10px}
+.blk-h{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.blk-h h4{font-size:16px;font-weight:600}
+.memo{white-space:pre-wrap;font-size:15px;line-height:1.65;overflow-wrap:anywhere}
+.flag{background:var(--cur-s);color:var(--cur);border-radius:4px;padding:0 3px;font-weight:600}
+.outline{margin:0;padding:0;list-style:none;display:grid;gap:10px;font-size:15px}
+.outline>li{display:grid;gap:2px}
+.part{font-size:13px;color:var(--muted);font-weight:600}
+.outline ul{margin:2px 0 0;padding-left:18px;color:var(--ink);line-height:1.5}
+.shots{display:grid;gap:10px}
+.shot{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:8px;align-content:start}
+.shot figcaption{font-weight:600;display:flex;gap:8px;align-items:center}
+.shot figcaption b{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:6px;background:var(--ink);color:var(--bg);font-size:13px;flex:none}
+.shot p{font-size:15px;line-height:1.55}
+.prompt{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--sunk);border-radius:8px;padding:8px 10px;color:var(--muted)}
+.shot .btn{justify-self:start}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{padding:4px 11px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:15px;font-weight:600;color:var(--num)}
+.pub{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:flex-end;background:var(--ok-s);border-radius:12px;padding:14px}
+.pub-l{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;font-size:14px}
+.pub-l b{font-size:16px;color:var(--ok)}
+.pub label{display:grid;gap:4px;font-size:13px;color:var(--muted)}
+.pub label.grow{flex:1 1 220px}
+.pub input[type=date]{width:auto}
+@container (min-width:640px){.types{grid-template-columns:repeat(3,minmax(0,1fr))}.kit-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.shots{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.dash{margin-top:20px;display:grid;gap:14px;padding:18px}
+.dash-h{display:flex;flex-wrap:wrap;gap:10px 20px;justify-content:space-between;align-items:flex-end}
+.dash-h h2{font:400 clamp(24px,3vw,30px)/1.1 'Black Han Sans','IBM Plex Sans KR',sans-serif;font-weight:400}
+.dash-h p{font-size:14px;margin-top:4px}
+.dash-tools{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.big{font:400 34px/1 'Black Han Sans',sans-serif;color:var(--ok)}
+.strip{display:grid;grid-template-columns:repeat(30,minmax(0,1fr));gap:3px;height:112px;border-bottom:1px solid var(--line);padding-bottom:2px}
+.day{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px;height:100%;border:0;background:none;padding:0 0 0;cursor:pointer;color:var(--muted);border-radius:6px}
+.day:hover{background:var(--sunk)}
+.day.on{background:var(--num-s)}
+.sq{width:min(100%,22px);height:13px;border-radius:3px;background:var(--ok);flex:none}
+.more{font-size:13px;font-weight:600;color:var(--ok)}
+.base{width:100%;height:2px;background:var(--line);flex:none}
+.lab{font-size:13px;line-height:1.2;height:16px;font-variant-numeric:tabular-nums}
+.day.today .lab{color:var(--loss);font-weight:600}
+.day.on .lab{color:var(--num);font-weight:600}
+.lab{white-space:nowrap}
+.lab .nw{display:none}
+@media(max-width:760px){.lab.minor{visibility:hidden}.lab .w{display:none}.lab .nw{display:inline}}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.filters input[type=date],.filters select{width:auto}
+.filters input[type=search]{flex:1 1 180px;width:auto}
+.scroll{overflow-x:auto}
+.tbl{width:100%;border-collapse:collapse;font-size:15px}
+.tbl th{text-align:left;font-size:13px;color:var(--muted);font-weight:600;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.tbl td{padding:11px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.tbl td.d{white-space:nowrap;font-variant-numeric:tabular-nums}
+.tbl td.tt{min-width:16em}
+.tbl a{color:var(--num);font-weight:600}
+.urlf{display:flex;gap:6px;min-width:14em}
+.urlf input{min-height:34px;padding:4px 8px}
+@media(max-width:700px){.top .stats{width:100%;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 10px}.stat dd{font-size:26px}.tbl{font-size:15px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--muted);font-size:13px;flex:none;text-align:left}.tbl td.tt{min-width:0}.urlf{min-width:0}}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom,0px));background:var(--band);color:#f3f6fa;border-radius:12px;padding:12px 16px;display:flex;gap:14px;align-items:center;max-width:calc(100% - 32px);font-size:15px;z-index:9;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.toast .link{color:#9cc3ff}
+</style>
+
+<div id="root"><p class="boot">카쏘 이슈 글공방을 여는 중…</p></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js"></script>
+<script>
+{
+const {useState,useEffect,useMemo,useRef,useCallback}=React;
+const html=htm.bind(React.createElement);
+
+/* ---------- 기본 값 */
+const WD=['일','월','화','수','목','금','토'];
+const TYPES=['num','cur','loss'];
+const TYPE_INFO={
+  num:{name:'숫자·결과형',hint:'~하는 N가지 · O배 차이 나는 이유'},
+  cur:{name:'호기심 지시어형',hint:"'이것' 하나만 바꿨는데 · '이 경고등' 떴을 때"},
+  loss:{name:'손실 회피·행동 촉구형',hint:"지금 확인 안 하면 손해 · '이 방법'으로 끝내라"}
+};
+const SHOT=['대표 썸네일','디테일 컷','마무리 컷'];
+const EN_TAIL=', photorealistic, natural light, no text, no letters, no logos, no watermark';
+const LS_KEY='carso-issue-workshop-v1';
+
+/* ---------- 날짜·글자 도우미 */
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const today=()=>ymd(new Date());
+const addDays=(s,n)=>{const d=new Date(s+'T00:00:00');d.setDate(d.getDate()+n);return ymd(d)};
+const fmtDay=s=>{const d=new Date(String(s)+'T00:00:00');return isNaN(d)?String(s||''):`${pad(d.getMonth()+1)}.${pad(d.getDate())} (${WD[d.getDay()]})`};
+const norm=s=>String(s||'').replace(/\s+/g,'').toLowerCase();
+const similar=(a,b)=>a!==b&&Math.min(a.length,b.length)>=3&&(a.includes(b)||b.includes(a));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const clean=o=>JSON.parse(JSON.stringify({...o,id:undefined}));
+
+/* 받침에 맞는 조사 */
+const DIGIT_J={0:1,1:8,2:0,3:1,4:0,5:0,6:1,7:8,8:8,9:0};
+function jong(w){
+  const c=String(w).trim().replace(/['"’)\]]+$/,'').slice(-1);
+  if(!c) return 0;
+  const code=c.charCodeAt(0);
+  if(code>=0xAC00&&code<=0xD7A3) return (code-0xAC00)%28;
+  if(/\d/.test(c)) return DIGIT_J[c];
+  const l=c.toLowerCase();
+  if(l==='l'||l==='r') return 8;
+  return 'mnk'.includes(l)?1:0;
+}
+const PAIR={'은는':['은','는'],'이가':['이','가'],'을를':['을','를'],'으로로':['으로','로'],'이었다였다':['이었다','였다']};
+function j(w,p){const b=jong(w),[a,z]=PAIR[p];if(p==='으로로') return b&&b!==8?a:z;return b?a:z}
+
+/* ---------- 분야별 재료 */
+const CATS=[
+ {key:'issue',name:'실시간 이슈',d:['이것','이 부분','이 숫자'],a:'이 방법',when:"'이 소식' 들었을 때",suf:'총정리',tags:['실시간이슈','오늘의이슈'],
+  empathy:'뉴스를 보고 나도 해당되나 멈칫했던 순간',
+  hook:k=>`크리에이터 어드바이저 유입 트렌드에\n'${k}'${j(k,'이가')} 갑자기 올라와 있길래\n바로 공식 발표부터 찾아봤어요.`,
+  checks:['공식 발표·보도자료 원문의 날짜와 대상 [확인 필요]','기사마다 다르게 나온 숫자 한 가지 비교','찾아보며 헷갈렸던 부분 [경험 추가]'],
+  heads:k=>[`'${k}', 무슨 일인가요`,'나와 상관있는 부분은 여기','지금 할 일 순서'],
+  scenes:[
+   {ko:k=>`출근길 지하철 안, 스마트폰으로 '${k}' 소식을 보는 30대의 손과 옆모습. 화면은 흐리게`,en:'Morning commute on a Seoul subway train, close side view of a person in their 30s reading news on a smartphone, screen softly blurred and unreadable, window light, 35mm, shallow depth of field'},
+   {ko:()=>'책상 위 노트에 핵심을 적는 손 클로즈업, 옆에 커피와 휴대폰',en:'Close-up of a hand writing notes in a paper notebook on a wooden desk, coffee cup and phone beside it, handwriting blurred'},
+   {ko:()=>'카페 창가에서 정리를 마치고 노트북을 덮으며 웃는 모습',en:'Person smiling while closing a laptop at a cafe window seat, warm afternoon light, candid moment'}]},
+ {key:'health',name:'건강',d:['이 습관','이 증상','이것'],a:'이 루틴',when:"'이 증상' 보일 때",suf:'증상',tags:['건강정보','건강관리'],
+  empathy:'건강검진 결과지를 받고 멈칫했던 순간',
+  hook:k=>`아침 뉴스에서 '${k}' 소식을 보고\n저도 해당되나 싶어서\n바로 찾아봤어요.`,
+  checks:['질병관리청·병원 공식 자료의 기준 [확인 필요]','제 생활 습관과 겹치는 부분 [경험 추가]','병원 상담이 필요한 경우 따로 정리'],
+  heads:k=>[`'${k}', 무엇이 문제일까요`,'나도 해당되는지 체크 포인트','오늘부터 할 수 있는 관리법'],
+  scenes:[
+   {ko:k=>`밝은 아침 식탁에서 물 한 잔을 들고 '${k}' 기사를 보는 40대. 화면은 흐리게`,en:'Bright kitchen table in the morning, a Korean adult in their 40s holding a glass of water while glancing at a smartphone, screen blurred, soft daylight, 35mm'},
+   {ko:()=>'혈압계·약통·물컵 같은 생활 건강 소품을 손으로 정리하는 클로즈업',en:'Close-up of hands arranging everyday health items, a blood pressure monitor, a pill organizer and a glass of water, on a white table, clean daylight'},
+   {ko:()=>'초겨울 오전 공원 산책로를 가볍게 걷는 뒷모습',en:'Back view of a person walking briskly on a park path on an early winter morning, crisp light, wide shot'}]},
+ {key:'sports',name:'스포츠·레저',d:['이 장면','이 기록','이것'],a:'이 순서',when:"'이 장면' 나왔을 때",suf:'일정',tags:['스포츠이슈','스포츠'],
+  empathy:'경기 결과를 보고 놀랐던 순간',
+  hook:k=>`주말 경기 하이라이트를 보는데\n'${k}' 얘기가 계속 나와서\n직접 정리해 봤어요.`,
+  checks:['공식 기록·구단 발표의 숫자 [확인 필요]','중계 보며 눈에 띈 장면 한 가지 [경험 추가]','다음 경기 일정과 볼 포인트'],
+  heads:k=>[`'${k}', 무슨 일이 있었나`,'알고 보면 더 재밌는 포인트','다음 일정과 관전 포인트'],
+  scenes:[
+   {ko:k=>`경기장 관중석에서 '${k}' 순간에 일어나 환호하는 관중, 조명 역광`,en:'Stadium stands with fans rising and cheering at a decisive moment, backlit by floodlights, motion and emotion, wide angle, no team logos'},
+   {ko:()=>'운동화 끈을 묶는 손과 공·라켓 같은 장비 클로즈업',en:'Close-up of hands tying running shoe laces next to sports gear on a court floor, dramatic side light'},
+   {ko:()=>'해 질 녘 강변 러닝 코스를 달리는 사람들',en:'People jogging along a riverside running path in Seoul at sunset, golden light, wide shot'}]},
+ {key:'car',name:'자동차',d:['이 경고등','이 버튼','이것'],a:'이 방법',when:"'이 경고등' 떴을 때",suf:'확인방법',tags:['자동차관리','차량관리'],
+  empathy:'아침에 계기판에 낯선 불이 들어와 당황했던 순간',
+  hook:k=>`출근길에 '${k}' 얘기를 듣고\n주차장 도착하자마자\n제 차 계기판부터 봤어요.`,
+  checks:['차종·연식마다 다른 부분 [확인 필요]','직접 해 보니 걸린 시간과 비용 [경험 추가]','제조사·서비스센터 안내에서 확인한 내용'],
+  heads:k=>[`'${k}', 왜 생기나요`,'이런 신호면 바로 확인!','순서대로 하면 끝나요'],
+  scenes:[
+   {ko:k=>`이른 아침 아파트 지하주차장, 운전석에서 계기판을 확인하는 운전자의 옆모습 ('${k}' 상황)`,en:'Early-morning underground apartment parking garage, side view of a driver in their 30s checking a softly glowing instrument cluster, cool ambient light, 35mm, shallow depth of field'},
+   {ko:()=>'타이어·엔진룸처럼 확인할 부위를 손으로 가리키는 클로즈업',en:'Close-up of a hand pointing at a car detail such as a tire sidewall or engine bay, natural daylight, crisp detail'},
+   {ko:()=>'점검을 마치고 트렁크를 닫으며 웃는 운전자, 맑은 오후 야외 주차장',en:'Driver smiling while closing the trunk of a clean sedan in a sunny outdoor parking lot, afternoon light, no license plate'}]},
+ {key:'it',name:'IT·컴퓨터',d:['이 설정','이 버튼','이것'],a:'이 설정',when:"'이 알림' 떴을 때",suf:'설정방법',tags:['IT꿀팁','스마트폰꿀팁'],
+  empathy:'업데이트 알림을 미루다 곤란했던 순간',
+  hook:k=>`휴대폰 알림으로 '${k}' 소식이 떠서\n바로 제 폰 설정부터\n열어 봤어요.`,
+  checks:['제조사 공지의 대상 기기·버전 [확인 필요]','제 폰에서 직접 해 본 순서 [경험 추가]','업데이트 전 백업처럼 미리 할 일'],
+  heads:k=>[`'${k}', 뭐가 달라졌나요`,'내 기기도 해당되는지 확인법','설정 순서 그대로 따라 하기'],
+  scenes:[
+   {ko:k=>`밤 책상 스탠드 불빛 아래 노트북과 스마트폰으로 '${k}' 화면을 보는 사람. 화면은 흐리게`,en:'Desk at night, a person looking at a laptop and smartphone under a warm desk lamp, screens softly blurred and unreadable, moody light, 35mm'},
+   {ko:()=>'손가락으로 스마트폰 설정 화면을 누르는 클로즈업, 화면 글자는 보이지 않게',en:'Close-up of a finger tapping a smartphone settings screen, screen content blurred into soft shapes, shallow depth of field'},
+   {ko:()=>'정돈된 책상 위에서 나란히 충전 중인 기기들, 아침 햇살',en:'Tidy desk with devices charging in a neat row, morning sunlight, minimal'}]},
+ {key:'life',name:'생활·노하우',d:['이 방법','이 순서','이것'],a:'이 방법',when:"'이 상황' 생겼을 때",suf:'방법',tags:['생활꿀팁','살림노하우'],
+  empathy:'집안일 하다 막혀서 한숨 쉬었던 순간',
+  hook:k=>`단톡방에 '${k}' 얘기가 올라와서\n진짜 되는지\n직접 해 봤어요.`,
+  checks:['준비물과 걸린 시간 [경험 추가]','하기 전과 후 차이 사진 [경험 추가]','하면 안 되는 경우 한 가지 [확인 필요]'],
+  heads:k=>[`'${k}', 요즘 왜 화제일까요`,'직접 해 보니 핵심은 이것','실패 없는 순서 정리'],
+  scenes:[
+   {ko:k=>`주말 오전 밝은 거실 창가에서 '${k}'${j(k,'을를')} 직접 해 보는 30대`,en:'Bright living room on a weekend morning, a person in their 30s trying a household tip by the window, natural light, candid, 35mm'},
+   {ko:()=>'손으로 물건을 정리하거나 도구를 쓰는 과정 클로즈업',en:'Close-up of hands organizing household items with simple tools on a table, soft daylight'},
+   {ko:()=>'깔끔하게 정리된 공간 전경, 따뜻한 오후 빛',en:'Wide shot of a neatly organized home space, warm afternoon light, calm atmosphere'}]},
+ {key:'biz',name:'경제·비즈니스',d:['이 조건','이 서류','이것'],a:'이 방법',when:"'이 문자' 받았을 때",suf:'신청방법',tags:['경제정보','재테크'],
+  empathy:'신청 마감을 놓칠 뻔했던 순간',
+  hook:k=>`점심시간에 '${k}' 기사를 보고\n저도 받을 수 있나\n조건부터 따져 봤어요.`,
+  checks:['대상·소득 기준과 마감일 [확인 필요]','신청 화면에서 헷갈린 부분 [경험 추가]','정부24·국세청 등 공식 창구 확인'],
+  heads:k=>[`'${k}', 핵심 내용 정리`,'대상·조건, 나도 되는지 확인','신청·확인 순서와 마감일'],
+  scenes:[
+   {ko:k=>`식탁 위 고지서·계산기·커피 사이에서 '${k}'${j(k,'을를')} 따져 보는 손. 서류 글자는 흐리게`,en:'Kitchen table with bills, a calculator and coffee, hands comparing documents, paper text blurred and illegible, morning light, 35mm'},
+   {ko:()=>'스마트폰 은행 앱을 누르는 손 클로즈업, 화면은 흐리게',en:'Close-up of a hand using a banking app on a smartphone, screen blurred into soft color blocks, shallow depth of field'},
+   {ko:()=>'처리를 마치고 창밖을 보며 안도하는 직장인',en:'Office worker looking out a window with a relieved expression after finishing paperwork, soft daylight'}]}
+];
+const CAT=Object.fromEntries(CATS.map(c=>[c.key,c]));
+const catOf=k=>CAT[k]||CAT.issue;
+
+/* ---------- 제목 조합 */
+const TPL={
+ num:[
+  (k,c,x)=>`'${k}' 전에 꼭 확인할 ${x.n()}가지`,
+  (k,c,x)=>`'${k}' 알고 모르고 ${x.m()}배 차이 나는 이유`,
+  (k,c,x)=>`'${k}' 핵심만 ${x.n()}가지로 정리했다`,
+  (k,c,x)=>`'${k}' 놓치기 쉬운 ${x.n()}가지, 순서대로 정리`,
+  (k,c,x)=>`'${k}' ${x.n()}분이면 끝나는 확인 순서`,
+  (k,c,x)=>`'${k}' 대처 하나로 결과가 ${x.m()}배 갈린다`,
+  (k,c,x)=>`'${k}' 제대로 챙기면 달라지는 ${x.n()}가지`,
+  (k,c,x)=>`'${k}' 지금 달라진 ${x.n()}가지만 기억하세요`],
+ cur:[
+  (k)=>`'이것' 하나만 바꿨는데 '${k}' 고민이 끝났다`,
+  (k,c,x)=>`'${k}' 소식에 '${x.d()}'부터 확인했다`,
+  (k,c,x)=>{const d=x.d();return `'${k}', 다들 놓치는 건 '${d}'${j(d,'이었다였다')}`},
+  (k,c,x)=>`'${k}' 전에 '${x.d()}' 모르면 헛수고다`,
+  (k,c,x)=>`'${k}' 진짜 핵심은 '${x.d()}' 하나다`,
+  (k,c,x)=>`알고 보니 '${k}'의 답은 '${x.d()}'에 있었다`,
+  (k,c)=>`${c.when} '${k}' 대처는 이렇게 끝낸다`],
+ loss:[
+  (k)=>`지금 확인 안 하면 손해 보는 '${k}' 체크리스트`,
+  (k,c)=>`'${k}' 혼자 끙끙대지 말고 '${c.a}'${j(c.a,'으로로')} 끝내라`,
+  (k,c,x)=>`'${k}' 모르고 넘기면 손해 보는 ${x.n()}가지`,
+  (k,c,x)=>`'${k}' 미루면 손해, 오늘 할 일 ${x.n()}가지`,
+  (k)=>`'${k}' 이것 모르면 나만 손해다`,
+  (k)=>`'${k}' 기다리지 말고 지금 바로 확인하세요`,
+  (k)=>`'${k}' 헛돈 쓰기 전에 이것부터 보세요`,
+  (k,c,x)=>`'${k}' 뒤늦게 알면 손해 보는 ${x.n()}가지`]
+};
+function hash(s){let h=2166136261;for(const ch of String(s)){h^=ch.codePointAt(0);h=Math.imul(h,16777619)}return h>>>0}
+function rng(seed){let s=(seed%2147483646)+1;return()=>(s=s*16807%2147483647)/2147483647}
+function pick(arr,r,n){const a=arr.slice(),out=[];while(out.length<n&&a.length)out.push(a.splice(Math.floor(r()*a.length),1)[0]);return out}
+function genTitles(k,cat,seed){
+  const c=catOf(cat),r=rng(hash(k+'|'+cat)+seed*7919);
+  const x={n:()=>3+Math.floor(r()*5),m:()=>2+Math.floor(r()*2),d:()=>c.d[Math.floor(r()*c.d.length)]};
+  const out={};
+  for(const t of TYPES) out[t]=pick(TPL[t],r,3).map(f=>f(k,c,x));
+  return out;
+}
+function checkTitle(t,k){
+  const qs=[...String(t).matchAll(/'([^']+)'/g)].map(m=>norm(m[1]));
+  const nk=norm(k);
+  return {len:[...String(t)].length,q:/[?？]/.test(t),quoted:qs.some(q=>q&&(nk.includes(q)||q.includes(nk)))};
+}
+
+/* ---------- 글감 세트 (기본 조합) */
+function buildTags(k,c,related){
+  const base=k.replace(/\s+/g,''),w=k.trim().split(/\s+/);
+  const sub=w.length>2?w.slice(-2).join(''):w.length===2?w[1]:'';
+  const rel=related.map(r=>r.replace(/\s+/g,''));
+  const list=[base,base+c.suf,sub,rel[0],c.tags[0],c.tags[1],'실시간이슈',rel[1],base+'정리','오늘의이슈','so의정보차고'];
+  return [...new Set(list.filter(t=>t&&t.length>=2))].slice(0,8);
+}
+function buildKit(item,sel,related){
+  const k=item.kw,c=catOf(item.cat),t=sel.text||'';
+  const D=[...t.matchAll(/'([^']+)'/g)].map(m=>m[1]).find(q=>norm(q)!==norm(k));
+  const N=(t.match(/(\d+)\s*가지/)||[])[1];
+  const memo=['[가상 메모 · 실제로 확인한 내용으로 고쳐 쓰세요]','','■ 이슈를 접한 계기',c.hook(k),'','■ 직접 확인해 본 포인트',...c.checks.map((s,i)=>`${i+1}. ${s}`),'','■ 한 줄 후기',`정리하고 나니 '${k}'${j(k,'은는')}\n미리 알면 진짜 별거 아니더라고요 ^^`].join('\n');
+  const h=c.heads(k);
+  const outline=[
+    {part:'도입',head:'공감 장면 + 결론 먼저',points:[`${c.empathy} 2~3줄`,`결론 굵게 1~2줄: '${k}' 핵심 한 줄`,'지금 할 일 한 줄 예고']},
+    {part:'핵심 정보 1',head:h[0],points:['언제, 무엇이 달라졌는지 [확인 필요]','공식 자료 출처 한 줄',N?`제목의 ${N}가지를 핵심 1~3에 나눠 담기`:'']},
+    {part:'핵심 정보 2',head:h[1],points:['해당되는 경우와 아닌 경우 나눠 쓰기','경험 메모의 확인 포인트 넣기',D?`제목의 '${D}' 정체를 여기서 밝히기`:'']},
+    {part:'핵심 정보 3',head:h[2],points:['번호 목록으로 순서 정리, 마지막 단계는 굵게','사진 자리 2~3곳',sel.type==='loss'?'미루면 손해인 이유를 한 번 더 짚기':'']},
+    {part:'마무리 요약',head:`'${k}' 총정리`,points:['인용구(>)로 총정리 3~5줄','Q. 자주 묻는 질문 3개, 답은 2~3줄','궁금하신 점은 댓글로 남겨주세요 >.<']}
+  ].map(s=>({...s,points:s.points.filter(Boolean)}));
+  const images=c.scenes.map((s,i)=>({name:SHOT[i],ko:s.ko(k),en:s.en+EN_TAIL}));
+  return {memo,outline,images,tags:buildTags(k,c,related)};
+}
+const outlineText=o=>o.map(s=>`[${s.part}] ${s.head}\n`+s.points.map(p=>`- ${p}`).join('\n')).join('\n\n');
+const imagesText=im=>im.map((m,i)=>`${i+1}) ${m.name}\n장면: ${m.ko}\nPrompt: ${m.en}`).join('\n\n');
+const tagsText=t=>t.map(x=>'#'+x).join(' ');
+const allText=(title,k)=>[`[제목]\n${title}`,`[카쏘 경험 메모]\n${k.memo}`,`[글 구성 목차]\n${outlineText(k.outline)}`,`[대표 이미지 프롬프트]\n${imagesText(k.images)}`,`[해시태그]\n${tagsText(k.tags)}`].join('\n\n');
+
+/* ---------- Claude에게 보낼 요청 */
+function titlePrompt(item,related,pubs){
+  const c=catOf(item.cat);
+  const done=pubs.slice(0,20).map(p=>'- '+p.title).join('\n')||'- (없음)';
+  return `너는 네이버 블로그 'so의 정보 차고'(닉네임 CarSo, 화자 카쏘)의 실시간 이슈 제목을 쓰는 카피라이터야.
+오늘: ${today()}
+분야: ${c.name}
+키워드: ${item.kw}
+같은 날 함께 뜬 키워드: ${related.join(', ')||'(없음)'}
+
+아래 3가지 유형으로 블로그 제목 후보를 3개씩 써 줘.
+- num (숫자·결과형): "~하는 N가지", "~하면 O배 차이 나는 이유"처럼 숫자로 결과를 약속한다
+- cur (호기심 지시어형): "'이것' 하나만 바꿨는데", "'이 경고등' 떴을 때"처럼 지시어로 궁금증을 만든다
+- loss (손실 회피·행동 촉구형): "지금 확인 안 하면 손해 보는", "~하지 말고 '이 방법'으로 끝내라"
+
+규칙
+- 핵심 키워드 '${item.kw}'는 작은따옴표로 감싸 그대로 넣는다. 지시어('이것', '이 방법' 등)도 작은따옴표로 감싼다.
+- 물음표를 쓰지 않는다.
+- 직관적이고 단호한 종결어미로 끝낸다 (~다, ~라, ~세요, ~이유, ~정리, ~체크리스트).
+- 공백 포함 18~34자.
+- 이 이슈의 구체적 사실(날짜, 금액, 대상, 수치)은 지어내지 않는다. 숫자는 항목 수(N가지)나 배수 표현에만 쓴다.
+- 낚시성 과장, 근거 없는 최상급, 이모지는 쓰지 않는다.
+- 이미 발행한 아래 제목과 겹치지 않게 쓴다.
+${done}
+
+JSON만 답해: {"num":["","",""],"cur":["","",""],"loss":["","",""]}`;
+}
+function kitPrompt(item,sel,related){
+  const c=catOf(item.cat);
+  return `너는 네이버 블로그 'so의 정보 차고'의 운영자 카쏘야. 실시간 이슈 글을 쓰기 전에 볼 작업 메모를 만들어 줘.
+오늘: ${today()}
+분야: ${c.name}
+키워드: ${item.kw}
+확정한 제목: ${sel.text}
+제목 유형: ${TYPE_INFO[sel.type]?.name||'숫자·결과형'}
+같은 날 함께 뜬 키워드: ${related.join(', ')||'(없음)'}
+
+카쏘 목소리: 해요체, 한 줄 15~25자, 이모티콘은 ㅠㅠ ㅎㅎ ^^ >.< 중 메모 전체에 1~2개. ㅋㅋㅋ와 그림 이모지는 쓰지 않는다.
+너는 이 이슈의 최신 사실을 모른다. 날짜, 금액, 대상, 수치처럼 확인이 필요한 사실은 지어내지 말고 [확인 필요]로 남긴다. 카쏘가 직접 해 보거나 사진을 찍어 채울 자리는 [경험 추가]로 남긴다.
+소제목은 제목이 약속한 내용(숫자, 지시어의 정체, 손해 이유)을 본문에서 지키도록 짠다. 소제목에 물음표를 쓰지 않는다.
+
+JSON 하나로만 답해:
+{
+ "memo": "카쏘 1인칭 가상 경험 메모. 첫 줄 '[가상 메모 · 실제로 확인한 내용으로 고쳐 쓰세요]', 이어서 '■ 이슈를 접한 계기' 2~3줄, '■ 직접 확인해 본 포인트' 번호 3개, '■ 한 줄 후기' 1~2줄. 줄바꿈은 \\n",
+ "outline": [
+  {"part":"도입","head":"소제목","points":["공감 장면","결론 먼저","예고"]},
+  {"part":"핵심 정보 1","head":"","points":["2~3개"]},
+  {"part":"핵심 정보 2","head":"","points":["2~3개"]},
+  {"part":"핵심 정보 3","head":"","points":["2~3개"]},
+  {"part":"마무리 요약","head":"","points":["인용구 총정리","자주 묻는 질문 3개(질문만)","댓글 유도 한 줄"]}
+ ],
+ "images": [
+  {"name":"대표 썸네일","ko":"한국어 장면 묘사 1~2문장","en":"English image prompt"},
+  {"name":"디테일 컷","ko":"","en":""},
+  {"name":"마무리 컷","ko":"","en":""}
+ ],
+ "tags": ["8개, # 없이, 띄어쓰기 없이: 키워드 그대로, 키워드+연관어, 함께 뜬 키워드, 분야 태그 순"]
+}
+이미지 규칙: 실사풍 사진 한 장면, 한국 생활 배경, 사람·사물·빛을 구체적으로 묘사한다. 화면·서류·간판의 글자는 흐리게 하고 글자·로고·자막·워터마크는 넣지 않는다. en 끝에는 "${EN_TAIL.slice(2)}"를 붙인다.`;
+}
+const strOf=v=>typeof v==='string'?v.trim():'';
+function normTitles(r,fb){
+  const out={};
+  for(const t of TYPES){
+    let a=Array.isArray(r&&r[t])?r[t].map(x=>String(x).replace(/[?？]/g,'').replace(/[‘’“”"]/g,"'").replace(/\s+/g,' ').trim()).filter(Boolean):[];
+    a=[...new Set(a)].slice(0,3);
+    let i=0;while(a.length<3)a.push(fb[t][i++]);
+    out[t]=a;
+  }
+  return out;
+}
+function normKit(r,fb){
+  if(!r||typeof r!=='object') throw {code:'invalid_json'};
+  const outline=Array.isArray(r.outline)&&r.outline.length?r.outline.slice(0,6).map(o=>({part:strOf(o&&o.part),head:strOf(o&&o.head),points:Array.isArray(o&&o.points)?o.points.map(strOf).filter(Boolean).slice(0,5):[]})):fb.outline;
+  const images=Array.isArray(r.images)&&r.images.length?r.images.slice(0,3).map((m,i)=>({name:strOf(m&&m.name)||SHOT[i],ko:strOf(m&&m.ko),en:strOf(m&&m.en)})):fb.images;
+  let tags=Array.isArray(r.tags)?r.tags.map(t=>String(t).replace(/^#+/,'').replace(/\s+/g,'').trim()).filter(Boolean):[];
+  tags=[...new Set([...tags,...fb.tags])].slice(0,8);
+  return {memo:strOf(r.memo)||fb.memo,outline,images,tags};
+}
+
+/* ---------- 붙여넣기 정리: 순위·증감 숫자를 빼고 키워드만 */
+function parseKeywords(t){
+  const parts=String(t).split(/[\n,，\t|]+/).map(s=>s
+    .replace(/^\s*\d{1,2}\s*(?:[.)]|위)\s*/,'')
+    .replace(/^\s*\d{1,2}\s+(?=\D)/,'')
+    .replace(/\s+(?:[▲▼↑↓+\-]\s*\d[\d,]*%?|\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?%|NEW|new|신규)$/,'')
+    .replace(/^#/,'').replace(/\s+/g,' ').trim())
+    .filter(s=>s.length>=2&&s.length<=40&&!/^[\d\s.,%+\-▲▼↑↓]+$/.test(s));
+  const seen=new Set();
+  return parts.filter(s=>{const n=norm(s);if(seen.has(n))return false;seen.add(n);return true});
+}
+
+async function copyText(t){
+  try{await navigator.clipboard.writeText(t);return true}catch(e){}
+  try{const ta=document.createElement('textarea');ta.value=t;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();const ok=document.execCommand('copy');ta.remove();return ok}catch(e){return false}
+}
+function loadLocal(){try{const v=JSON.parse(localStorage.getItem(LS_KEY)||'null');if(v&&v.queue&&v.pubs)return v}catch(e){}return {queue:{},pubs:{}}}
+function saveLocal(d){try{localStorage.setItem(LS_KEY,JSON.stringify(d))}catch(e){}}
+function dbErr(e){
+  const c=e&&e.code;
+  if(c==='invalid_argument') return '저장하지 못했어요. 이 페이지에 쓰기 권한이 없을 수 있어요';
+  if(c==='quota_exceeded') return '저장 공간이 가득 찼어요. 오래된 기록을 지워 주세요';
+  if(c==='resource_exhausted') return '저장이 몰렸어요. 잠시 뒤에 다시 해 주세요';
+  return '저장소에 연결하지 못했어요. 잠시 뒤에 다시 해 주세요';
+}
+
+/* ---------- 작은 부품 */
+function CopyBtn({text,label='복사',small}){
+  const [st,setSt]=useState('');
+  const go=async()=>{const ok=await copyText(typeof text==='function'?text():text);setSt(ok?'복사됨':'복사 안 됨');setTimeout(()=>setSt(''),1600)};
+  return html`<button type="button" className=${'btn ghost'+(small?' sm':'')} onClick=${go}>${st||label}</button>`;
+}
+function Marked({text}){return String(text).split(/('[^']*')/).map((s,i)=>i%2?html`<b key=${i} className="q">${s}</b>`:s)}
+function Flags({text}){return String(text).split(/(\[[^\]\n]{1,12}\])/).map((s,i)=>i%2?html`<mark key=${i} className="flag">${s}</mark>`:s)}
+function Block({title,sub,copy,children}){
+  return html`<section className="blk"><div className="blk-h"><div><h4>${title}</h4>${sub?html`<p className="muted s">${sub}</p>`:null}</div><${CopyBtn} small=${true} text=${copy}/></div>${children}</section>`;
+}
+
+/* ---------- 글감 넣기 */
+function Intake({queue,pubs,onAdd}){
+  const [cat,setCat]=useState('issue');
+  const [text,setText]=useState('');
+  const [msg,setMsg]=useState('');
+  const [blocked,setBlocked]=useState([]);
+  const submit=e=>{
+    e.preventDefault();
+    const kws=parseKeywords(text);
+    if(!kws.length){setMsg('키워드를 한 줄에 하나씩 넣어 주세요.');return}
+    const inQ=new Set(queue.map(q=>norm(q.kw)));const add=[],blk=[];let skip=0;
+    kws.forEach(k=>{const n=norm(k);if(inQ.has(n)){skip++;return}const hit=pubs.find(p=>p.norm===n);if(hit){blk.push({kw:k,cat,hit});return}add.push(k)});
+    onAdd(add,cat);setBlocked(blk);setText('');
+    setMsg([add.length?`${add.length}개를 오늘의 글감에 넣었어요.`:'',skip?`이미 목록에 있는 ${skip}개는 건너뛰었어요.`:''].filter(Boolean).join(' ')||(blk.length?'':'새로 넣은 글감이 없어요.'));
+  };
+  return html`<form className="panel intake" onSubmit=${submit}>
+    <h2>글감 넣기</h2>
+    <div className="chips" role="group" aria-label="분야">${CATS.map(x=>html`<button key=${x.key} type="button" className=${'chip'+(cat===x.key?' on':'')} aria-pressed=${cat===x.key} onClick=${()=>setCat(x.key)}>${x.name}</button>`)}</div>
+    <label htmlFor="kwin" className="sr">키워드</label>
+    <textarea id="kwin" rows="4" value=${text} onChange=${e=>setText(e.target.value)} onKeyDown=${e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey))submit(e)}} placeholder=${'한 줄에 하나씩\n예) 겨울철 타이어 공기압\n예) 동절기 난방비 지원'}></textarea>
+    <p className="hint">크리에이터 어드바이저 › 트렌드 › 메인 유입 트렌드 목록을 통째로 붙여넣어도 순위와 증감 숫자는 빼고 키워드만 남겨요. 이미 발행한 키워드는 걸러 드려요.</p>
+    <button className="btn pri" type="submit">글감 추가</button>
+    ${msg?html`<p className="msg" role="status">${msg}</p>`:null}
+    ${blocked.map(b=>html`<p key=${b.kw} className="alert">'${b.kw}'${j(b.kw,'은는')} ${fmtDay(b.hit.date)}에 이미 발행했어요. <button type="button" className="link" onClick=${()=>{onAdd([b.kw],b.cat);setBlocked(x=>x.filter(y=>y!==b))}}>그래도 추가</button></p>`)}
+  </form>`;
+}
+
+/* ---------- 오늘의 글감 */
+function Queue({list,activeId,pubs,onPick,onRemove,loading}){
+  return html`<section className="panel" aria-labelledby="qh">
+    <div className="ph"><h2 id="qh">오늘의 글감</h2><span className="count">${list.length}개</span></div>
+    ${list.length?html`<ul className="qlist">${list.map(q=>{
+      const n=norm(q.kw),ex=pubs.some(p=>p.norm===n),sim=!ex&&pubs.some(p=>similar(p.norm,n)),on=q.id===activeId;
+      return html`<li key=${q.id} className=${'qrow'+(on?' on':'')}>
+        <button type="button" className="qbtn" onClick=${()=>onPick(q.id)} aria-current=${on?'true':undefined}>
+          <span className="qkw">${q.kw}</span>
+          <span className="qmeta">${catOf(q.cat).name}${q.title&&q.title.text?' · 제목 고름':''}${ex?html` · <em className="warn">발행함</em>`:sim?html` · <em className="warn">비슷한 글 있음</em>`:null}</span>
+        </button>
+        <button type="button" className="qx" aria-label=${q.kw+' 지우기'} onClick=${()=>onRemove(q)}>×</button>
+      </li>`})}</ul>`
+    :html`<p className="empty">${loading?'불러오는 중…':'아직 넣은 글감이 없어요. 위에 키워드를 넣으면 여기 쌓여요. 오른쪽은 예시 글감이에요.'}</p>`}
+  </section>`;
+}
+
+/* ---------- 작업대: 제목 9개 + 글감 세트 */
+function Bench({item,pubs,related,sample,onSampleGone,update,onPublish,setToast}){
+  const c=catOf(item.cat);
+  const [seed,setSeed]=useState(0);
+  const [useAi,setUseAi]=useState(true);
+  const [busy,setBusy]=useState(null);
+  const [date,setDate]=useState(today());
+  const [url,setUrl]=useState('');
+  const tpl=useMemo(()=>genTitles(item.kw,item.cat,seed),[item.kw,item.cat,seed]);
+  const aiT=item.ai&&item.ai.titles;
+  const showAi=!!(useAi&&aiT);
+  const titles=showAi?aiT:tpl;
+  const sel=item.title&&item.title.text?item.title:{text:titles.num[0],type:'num'};
+  const [draft,setDraft]=useState(sel.text);
+  useEffect(()=>setDraft(sel.text),[sel.text]);
+  const relKey=related.join('|');
+  const base=useMemo(()=>buildKit(item,sel,related),[item.kw,item.cat,sel.text,sel.type,relKey]);
+  const aiKit=item.ai&&item.ai.kit&&item.ai.kit.title===sel.text?item.ai.kit:null;
+  const kit=aiKit||base;
+  const n=norm(item.kw);
+  const exact=pubs.filter(p=>p.norm===n),sim=pubs.filter(p=>similar(p.norm,n));
+  const pubTitles=new Set(pubs.map(p=>norm(p.title)));
+  const chk=checkTitle(draft,item.kw);
+  const choose=(text,type)=>update(item.id,{title:{text,type}});
+  const commitDraft=()=>{const v=draft.replace(/\s+/g,' ').trim();if(v&&v!==sel.text)update(item.id,{title:{text:v,type:sel.type}});else if(!v)setDraft(sel.text)};
+
+  const fail=e=>{
+    const code=e&&e.code;
+    if(code==='cancelled') return;
+    if(['not_granted','sampling_disabled','not_declared','capability_disabled','capability_removed'].includes(code)){onSampleGone();setToast({msg:'Claude를 쓸 수 없어서 기본 조합으로 보여 드려요'});return}
+    setToast({msg:code==='rate_limited'?'Claude 사용량이 잠시 찼어요. 조금 뒤에 다시 눌러 주세요':code==='invalid_json'||code==='empty_completion'?'답이 형식에 맞지 않았어요. 한 번 더 눌러 주세요':code==='refused'?'이 키워드로는 Claude가 답하지 않았어요. 키워드를 조금 바꿔 보세요':code==='session_expired'?'claude.ai에 다시 로그인해 주세요':'연결이 끊겼어요. 다시 눌러 주세요'});
+  };
+  const askTitles=async()=>{
+    if(!sample||busy) return;
+    const ctl=new AbortController();setBusy({kind:'titles',ctl});
+    try{const r=await sample.json(titlePrompt(item,related,pubs),{signal:ctl.signal,cache:false});const t=normTitles(r,tpl);update(item.id,cur=>({ai:{...(cur.ai||{}),titles:t}}));setUseAi(true)}
+    catch(e){fail(e)}finally{setBusy(null)}
+  };
+  const askKit=async()=>{
+    if(!sample||busy) return;
+    const ctl=new AbortController();setBusy({kind:'kit',ctl});
+    const s={...sel};
+    try{const r=await sample.json(kitPrompt(item,s,related),{signal:ctl.signal,cache:false});const k=normKit(r,base);update(item.id,cur=>({ai:{...(cur.ai||{}),kit:{...k,title:s.text}}}))}
+    catch(e){fail(e)}finally{setBusy(null)}
+  };
+  const submit=e=>{e.preventDefault();if(item.example)return;onPublish(item,draft.replace(/\s+/g,' ').trim()||sel.text,date,url)};
+
+  return html`<section className="panel bench" aria-labelledby="bh">
+    <div className="bh">
+      <div className="bh-l">
+        <p className="tagline"><span className="ctag">${c.name}</span>${item.example?html`<span className="ctag ex">예시</span>`:null}<span>제목을 누르면 아래 글감 세트가 그 제목에 맞춰 바뀌어요</span></p>
+        <h2 id="bh" className="kwt">'${item.kw}'</h2>
+      </div>
+      <div className="bh-r">
+        <label htmlFor="catsel" className="sr">분야</label>
+        <select id="catsel" value=${item.cat} onChange=${e=>update(item.id,{cat:e.target.value})}>${CATS.map(x=>html`<option key=${x.key} value=${x.key}>${x.name}</option>`)}</select>
+        <button type="button" className="btn ghost" onClick=${()=>{setSeed(s=>s+1);setUseAi(false)}}>다른 조합</button>
+        ${sample?html`<button type="button" className="btn pri" disabled=${!!busy} onClick=${askTitles}>${busy&&busy.kind==='titles'?'Claude가 쓰는 중…':'Claude로 제목 뽑기'}</button>`:null}
+        ${busy?html`<button type="button" className="btn ghost" onClick=${()=>busy.ctl.abort()}>멈추기</button>`:null}
+      </div>
+    </div>
+    ${item.example?html`<p className="note">예시 글감이에요. 왼쪽에 오늘 본 키워드를 넣으면 이 자리에서 바로 작업해요.</p>`:null}
+    ${exact.length?html`<p className="alert">이 키워드는 ${fmtDay(exact[0].date)}에 이미 발행했어요: ${exact[0].title}</p>`:sim.length?html`<p className="alert soft">비슷한 글감을 발행한 적 있어요: '${sim[0].kw}' · ${fmtDay(sim[0].date)}</p>`:null}
+    <p className="srcline">${showAi?html`Claude 제안 9개 · <button type="button" className="link" onClick=${()=>setUseAi(false)}>기본 조합 보기</button>`:aiT?html`기본 조합 9개 · <button type="button" className="link" onClick=${()=>setUseAi(true)}>Claude 제안 보기</button>`:'기본 조합 9개 · 키워드는 작은따옴표로 강조, 물음표 없이 단호하게'}</p>
+
+    <div className="types">${TYPES.map(tp=>html`<div key=${tp} className=${'type '+tp}>
+      <h3 className="th"><i aria-hidden="true"></i>${TYPE_INFO[tp].name}</h3>
+      <p className="hint">${TYPE_INFO[tp].hint}</p>
+      <ol className="opts">${titles[tp].map((t,i)=>{
+        const on=sel.text===t;
+        return html`<li key=${i}><button type="button" className=${'opt'+(on?' on':'')} aria-pressed=${on} onClick=${()=>choose(t,tp)}>
+          <span><${Marked} text=${t}/></span>
+          <span className="meta"><span>${[...t].length}자</span>${pubTitles.has(norm(t))?html`<span className="warn">발행한 제목</span>`:on?html`<span>선택함</span>`:html`<span></span>`}</span>
+        </button></li>`})}</ol>
+    </div>`)}</div>
+
+    <div className="kit">
+      <div className="seltitle">
+        <label htmlFor="tinput">선택한 제목 <span className="muted">· 직접 고쳐도 돼요</span></label>
+        <div className="trow"><input id="tinput" type="text" value=${draft} onChange=${e=>setDraft(e.target.value)} onBlur=${commitDraft} onKeyDown=${e=>{if(e.key==='Enter'){e.preventDefault();e.currentTarget.blur()}}}/><${CopyBtn} text=${draft}/></div>
+        <ul className="checks">
+          <li className=${chk.len>=15&&chk.len<=40?'ok':'bad'}>${chk.len}자${chk.len>40?' · 40자 넘음':chk.len<15?' · 너무 짧음':''}</li>
+          <li className=${chk.quoted?'ok':'bad'}>${chk.quoted?"키워드 ' ' 강조":"키워드에 ' ' 표시 없음"}</li>
+          <li className=${chk.q?'bad':'ok'}>${chk.q?'물음표 있음':'물음표 없음'}</li>
+          <li className="ok">${(TYPE_INFO[sel.type]||TYPE_INFO.num).name}</li>
+        </ul>
+      </div>
+      <div className="kit-h">
+        <h3>글감 세트 <span className="muted">${aiKit?'· Claude가 채움':'· 기본 조합'}</span></h3>
+        <div className="kit-tools">
+          ${sample?html`<button type="button" className="btn pri sm" disabled=${!!busy} onClick=${askKit}>${busy&&busy.kind==='kit'?'Claude가 쓰는 중…':aiKit?'Claude로 다시 채우기':'Claude로 채우기'}</button>`:null}
+          <${CopyBtn} small=${true} label="4가지 전체 복사" text=${()=>allText(draft||sel.text,kit)}/>
+        </div>
+      </div>
+      <div className="kit-grid">
+        <${Block} title="카쏘 경험 메모" sub="가상 메모예요. 실제로 확인한 것만 남겨 쓰세요" copy=${kit.memo}><p className="memo"><${Flags} text=${kit.memo}/></p><//>
+        <${Block} title="글 구성 목차" sub="도입 · 핵심 정보 3단 · 마무리 요약" copy=${outlineText(kit.outline)}>
+          <ol className="outline">${kit.outline.map((s,i)=>html`<li key=${i}><span className="part">${s.part}</span><b>${s.head}</b><ul>${s.points.map((p,k)=>html`<li key=${k}><${Flags} text=${p}/></li>`)}</ul></li>`)}</ol>
+        <//>
+      </div>
+      <${Block} title="대표 이미지 프롬프트 3장" sub="실사풍 · 글자 없는 한 장면 · 영문은 이미지 생성기에 그대로" copy=${imagesText(kit.images)}>
+        <div className="shots">${kit.images.map((m,i)=>html`<figure key=${i} className="shot"><figcaption><b>${i+1}</b>${m.name}</figcaption><p>${m.ko}</p><pre className="prompt">${m.en}</pre><${CopyBtn} small=${true} label="영문 프롬프트 복사" text=${m.en}/></figure>`)}</div>
+      <//>
+      <${Block} title="추천 해시태그 8개" sub="실시간 검색어 + 연관 키워드" copy=${tagsText(kit.tags)}>
+        <p className="tags">${kit.tags.map((t,i)=>html`<span key=${i} className="tag">#${t}</span>`)}</p>
+      <//>
+    </div>
+
+    <form className="pub" onSubmit=${submit}>
+      <p className="pub-l"><b>글을 올렸다면</b><span className="muted">발행 완료에 저장하면 같은 키워드를 다시 넣을 때 알려 드려요</span></p>
+      <label htmlFor="pubdate"><span>발행일</span><input type="date" id="pubdate" value=${date} onChange=${e=>setDate(e.target.value||today())}/></label>
+      <label htmlFor="puburl" className="grow"><span>글 주소 (선택)</span><input type="url" id="puburl" placeholder="https://blog.naver.com/efgm3/…" value=${url} onChange=${e=>setUrl(e.target.value)}/></label>
+      <button className="btn okb" type="submit" disabled=${!!item.example}>발행 완료로 저장</button>
+    </form>
+  </section>`;
+}
+
+/* ---------- 발행 완료 대시보드 */
+function Dashboard({pubs,loading,slow,onDelete,onSaveUrl}){
+  const [range,setRange]=useState('all');
+  const [day,setDay]=useState(today());
+  const [cat,setCat]=useState('all');
+  const [q,setQ]=useState('');
+  const [armed,setArmed]=useState(null);
+  const [edit,setEdit]=useState(null);
+  const [editVal,setEditVal]=useState('');
+  useEffect(()=>{if(!armed)return;const t=setTimeout(()=>setArmed(null),3000);return()=>clearTimeout(t)},[armed]);
+  const t=today(),from7=addDays(t,-6),month=t.slice(0,7);
+  const all=[...pubs].sort((a,b)=>String(b.date).localeCompare(String(a.date))||(b.at||0)-(a.at||0));
+  const counts={};all.forEach(p=>{counts[p.date]=(counts[p.date]||0)+1});
+  const days=Array.from({length:30},(_,i)=>addDays(t,i-29));
+  const nq=norm(q);
+  const rows=all.filter(p=>{
+    if(cat!=='all'&&p.cat!==cat) return false;
+    if(range==='today'&&p.date!==t) return false;
+    if(range==='7'&&(p.date<from7||p.date>t)) return false;
+    if(range==='month'&&!String(p.date).startsWith(month)) return false;
+    if(range==='day'&&p.date!==day) return false;
+    if(nq&&!(norm(p.kw).includes(nq)||norm(p.title).includes(nq))) return false;
+    return true;
+  });
+  const ranges=[['all','전체'],['today','오늘'],['7','최근 7일'],['month','이번 달'],['day',range==='day'?fmtDay(day):'날짜별']];
+  const listText=()=>rows.map(p=>[p.date,catOf(p.cat).name,p.kw,p.title,p.url||''].join('\t')).join('\n');
+  return html`<section className="panel dash" aria-labelledby="dh">
+    <div className="dash-h">
+      <div><h2 id="dh">발행 완료 체크리스트</h2><p className="muted">최근 30일 · 날짜 칸을 누르면 그날 올린 글만 보여요</p></div>
+      <div className="dash-tools"><span className="big">${all.length}</span><span className="muted">편 발행</span><${CopyBtn} small=${true} label="보이는 목록 복사" text=${listText}/></div>
+    </div>
+    <div className="strip" role="group" aria-label="최근 30일 날짜별 발행 수">${days.map(d=>{
+      const n=counts[d]||0,dd=new Date(d+'T00:00:00'),lab=dd.getDate(),major=d===t||(dd.getDay()===1&&d<addDays(t,-2));
+      return html`<button key=${d} type="button" className=${'day'+(range==='day'&&day===d?' on':'')+(d===t?' today':'')} title=${fmtDay(d)+' · '+n+'편'} aria-label=${fmtDay(d)+' '+n+'편'} onClick=${()=>{setDay(d);setRange('day')}}>
+        ${n>5?html`<span className="more">${n}</span>`:null}
+        ${Array.from({length:Math.min(n,5)},(_,i)=>html`<span key=${i} className="sq"></span>`)}
+        <span className="base"></span>
+        <span className=${'lab'+(major?'':' minor')}>${d===t?html`<span className="w">오늘</span><span className="nw">${lab}</span>`:lab}</span>
+      </button>`})}</div>
+    <div className="filters">
+      <div className="chips" role="group" aria-label="기간">${ranges.map(([k,l])=>html`<button key=${k} type="button" className=${'chip'+(range===k?' on':'')} aria-pressed=${range===k} onClick=${()=>setRange(k)}>${l}</button>`)}</div>
+      <input type="date" id="fday" aria-label="날짜 고르기" value=${day} onChange=${e=>{if(e.target.value){setDay(e.target.value);setRange('day')}}}/>
+      <select id="fcat" aria-label="분야" value=${cat} onChange=${e=>setCat(e.target.value)}><option value="all">모든 분야</option>${CATS.map(x=>html`<option key=${x.key} value=${x.key}>${x.name}</option>`)}</select>
+      <input type="search" id="fq" aria-label="키워드·제목 찾기" placeholder="키워드·제목 찾기" value=${q} onChange=${e=>setQ(e.target.value)}/>
+    </div>
+    ${slow?html`<p className="alert soft">저장소 연결이 늦어지고 있어요. 목록이 최신이 아닐 수 있어요.</p>`:null}
+    ${rows.length?html`<div className="scroll"><table className="tbl stack">
+      <thead><tr><th>발행일</th><th>분야</th><th>키워드</th><th>제목</th><th>글 주소</th><th><span className="sr">관리</span></th></tr></thead>
+      <tbody>${rows.map(p=>html`<tr key=${p.id}>
+        <td data-l="발행일" className="d">${fmtDay(p.date)}</td>
+        <td data-l="분야">${catOf(p.cat).name}</td>
+        <td data-l="키워드"><b>${p.kw}</b></td>
+        <td data-l="제목" className="tt">${p.title}</td>
+        <td data-l="글 주소">${edit===p.id
+          ?html`<form className="urlf" onSubmit=${e=>{e.preventDefault();onSaveUrl(p,editVal.trim());setEdit(null)}}><input type="url" aria-label="글 주소" value=${editVal} onChange=${e=>setEditVal(e.target.value)}/><button className="btn sm pri" type="submit">저장</button></form>`
+          :/^https:\/\//.test(p.url||'')?html`<a href=${p.url} target="_blank" rel="noopener noreferrer">글 보기</a>`
+          :html`<button type="button" className="link" onClick=${()=>{setEdit(p.id);setEditVal(p.url||'')}}>${p.url?'주소 고치기':'+ 주소 넣기'}</button>`}</td>
+        <td data-l="관리"><button type="button" className=${'btn sm '+(armed===p.id?'danger':'ghost')} onClick=${()=>{if(armed===p.id){onDelete(p);setArmed(null)}else setArmed(p.id)}}>${armed===p.id?'정말 지우기':'지우기'}</button></td>
+      </tr>`)}</tbody></table></div>`
+    :html`<p className="empty">${loading?'불러오는 중…':all.length?'이 조건에 맞는 글이 없어요.':'아직 발행한 글감이 없어요. 글을 올린 뒤 위에서 [발행 완료로 저장]을 누르면 여기 쌓이고, 같은 키워드를 다시 넣을 때 알려 드려요.'}</p>`}
+  </section>`;
+}
+
+/* ---------- 앱 */
+function App(){
+  const [data,setData]=useState(loadLocal);
+  const [mode,setMode]=useState('connecting');
+  const [loading,setLoading]=useState(false);
+  const [slow,setSlow]=useState(false);
+  const [sample,setSample]=useState(null);
+  const [activeId,setActiveId]=useState(null);
+  const [toast,setToast]=useState(null);
+  const [example,setExample]=useState({id:'example',kw:'겨울철 타이어 공기압',cat:'car',example:true,addedAt:0});
+  const dbRef=useRef(null),chains=useRef({}),dataRef=useRef(data);
+  dataRef.current=data;
+
+  useEffect(()=>{if(mode!=='db')saveLocal(data)},[data,mode]);
+  useEffect(()=>{if(!toast)return;const t=setTimeout(()=>setToast(null),toast.action?6500:3800);return()=>clearTimeout(t)},[toast]);
+  useEffect(()=>{
+    let alive=true,timer=0;const unsubs=[];
+    const use=n=>window.claude&&window.claude.use?window.claude.use(n).catch(()=>null):Promise.resolve(null);
+    use('db').then(db=>{
+      if(!alive) return;
+      if(!db){setMode('local');return}
+      dbRef.current=db;setMode('db');setLoading(true);setData({queue:{},pubs:{}});
+      const seen={},sure={};
+      timer=setTimeout(()=>{if(alive)setSlow(true)},10000);
+      const sub=(col,key)=>db.collection(col).onSnapshot(s=>{
+        const o={};s.docs.forEach(d=>{o[d.id]={...d.data(),id:d.id}});
+        setData(p=>({...p,[key]:o}));
+        seen[key]=true;if(seen.queue&&seen.pubs)setLoading(false);
+        if(!s.metadata.fromCache){sure[key]=true;if(sure.queue&&sure.pubs){clearTimeout(timer);setSlow(false)}}
+      },e=>{clearTimeout(timer);setSlow(false);setLoading(false);setToast({msg:dbErr(e)})});
+      unsubs.push(sub('queue','queue'),sub('published','pubs'));
+    });
+    use('sample').then(s=>{if(alive&&s)setSample(()=>s)});
+    return()=>{alive=false;clearTimeout(timer);unsubs.forEach(u=>u())};
+  },[]);
+
+  const write=useCallback((col,id,body)=>{
+    const key=col==='queue'?'queue':'pubs',db=dbRef.current;
+    if(!db){setData(p=>{const o={...p[key]};if(body)o[id]={...clean(body),id};else delete o[id];return {...p,[key]:o}});return Promise.resolve(true)}
+    const ref=db.collection(col).doc(id);
+    const ch=(chains.current[col+id]||Promise.resolve()).then(()=>body?ref.set(clean(body)):ref.delete()).then(()=>true,e=>{setToast({msg:dbErr(e)});return false});
+    chains.current[col+id]=ch;return ch;
+  },[]);
+  const update=useCallback((id,patch)=>{
+    if(id==='example'){setExample(p=>({...p,...(typeof patch==='function'?patch(p):patch)}));return}
+    const cur=dataRef.current.queue[id];if(!cur)return;
+    write('queue',id,{...cur,...(typeof patch==='function'?patch(cur):patch)});
+  },[write]);
+  const addKeywords=(kws,cat)=>{
+    const t=Date.now();let first=null;
+    kws.forEach((kw,i)=>{const id=uid()+i;if(!first)first=id;write('queue',id,{kw,cat,addedAt:t+(kws.length-i)})});
+    if(first)setActiveId(first);
+  };
+  const removeItem=q=>{write('queue',q.id,null);setToast({msg:`'${q.kw}' 글감을 지웠어요`,action:{label:'되돌리기',fn:()=>write('queue',q.id,q)}})};
+  const publish=async(item,title,date,url)=>{
+    const id=uid(),p={kw:item.kw,norm:norm(item.kw),cat:item.cat,title,date:date||today(),url:String(url||'').trim(),at:Date.now()};
+    const ok=await write('published',id,p);if(!ok)return;
+    write('queue',item.id,null);
+    setToast({msg:`'${item.kw}' 발행 완료로 저장했어요`,action:{label:'되돌리기',fn:()=>{write('published',id,null);write('queue',item.id,item)}}});
+  };
+  const delPub=p=>{write('published',p.id,null);setToast({msg:`'${p.kw}' 기록을 지웠어요`,action:{label:'되돌리기',fn:()=>write('published',p.id,p)}})};
+  const saveUrl=(p,url)=>write('published',p.id,{...p,url});
+
+  const queueList=Object.values(data.queue).sort((a,b)=>(b.addedAt||0)-(a.addedAt||0));
+  const pubList=Object.values(data.pubs);
+  const active=data.queue[activeId]||queueList[0]||example;
+  const related=queueList.filter(q=>q.id!==active.id).sort((a,b)=>(b.cat===active.cat)-(a.cat===active.cat)).slice(0,2).map(q=>q.kw);
+  const t=today(),from7=addDays(t,-6),month=t.slice(0,7);
+  const nToday=pubList.filter(p=>p.date===t).length;
+  const n7=pubList.filter(p=>p.date>=from7&&p.date<=t).length;
+  const nMonth=pubList.filter(p=>String(p.date).startsWith(month)).length;
+  const modeText=mode==='db'?'발행 기록과 글감은 이 페이지 저장소에 보관돼 PC와 휴대폰에서 같이 보여요':mode==='local'?'지금은 이 브라우저에만 저장돼요':'저장소에 연결하는 중…';
+
+  return html`<div>
+    <header className="top gut">
+      <div className="wrap top-in">
+        <div>
+          <p className="live"><i aria-hidden="true"></i>so의 정보 차고 · 실시간 이슈</p>
+          <h1>카쏘 이슈 글공방</h1>
+          <p className="sub">${modeText}</p>
+        </div>
+        <dl className="stats">
+          <div className="stat hot"><dt>대기 글감</dt><dd>${queueList.length}</dd></div>
+          <div className="stat"><dt>오늘 발행</dt><dd>${nToday}</dd></div>
+          <div className="stat"><dt>최근 7일</dt><dd>${n7}</dd></div>
+          <div className="stat"><dt>이번 달</dt><dd>${nMonth}</dd></div>
+        </dl>
+      </div>
+    </header>
+    <main className="main gut">
+      <div className="wrap work">
+        <aside className="side">
+          <${Intake} queue=${queueList} pubs=${pubList} onAdd=${addKeywords}/>
+          <${Queue} list=${queueList} activeId=${active.id} pubs=${pubList} onPick=${setActiveId} onRemove=${removeItem} loading=${loading}/>
+        </aside>
+        <${Bench} key=${active.id} item=${active} pubs=${pubList} related=${related} sample=${sample} onSampleGone=${()=>setSample(null)} update=${update} onPublish=${publish} setToast=${setToast}/>
+      </div>
+      <div className="wrap"><${Dashboard} pubs=${pubList} loading=${loading} slow=${slow} onDelete=${delPub} onSaveUrl=${saveUrl}/></div>
+    </main>
+    ${toast?html`<div className="toast" role="status"><span>${toast.msg}</span>${toast.action?html`<button type="button" className="link" onClick=${()=>{toast.action.fn();setToast(null)}}>${toast.action.label}</button>`:null}</div>`:null}
+  </div>`;
+}
+
+try{ReactDOM.createRoot(document.getElementById('root')).render(html`<${App}/>`)}
+catch(e){document.getElementById('root').textContent='페이지를 여는 중 문제가 생겼어요. 새로고침해 주세요.'}
+}
+</script>
