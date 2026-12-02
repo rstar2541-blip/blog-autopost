@@ -25,6 +25,10 @@ def test_build_data_shape():
     assert voices["grandpa"]["greeting"] == "안녕하세요, 꼬몽할배입니다."
     assert voices["grandpa"]["center"] is False
     assert data["site"]["blogId"] == "samil5240"
+    # 카쏘 글공방에만 있는 기능은 꺼져 있음 (발행 이력은 두 곳 모두)
+    assert data["site"]["package"] is None
+    assert data["site"]["personas"] == [] and data["site"]["issue"] is False
+    assert not any(t.get("issue") for t in data["topics"])
 
 
 def test_build_web_embeds_data_safely(tmp_path):
@@ -62,9 +66,63 @@ def test_carso_site():
     assert voices["info"]["greeting"] == "" and voices["info"]["center"] is False
     # 주제마다 기본 화자: 관리·꿀팁은 카쏘, 제원·지원금은 정보형
     assert {t["key"]: t["voice"] for t in data["topics"]} == {
-        "bmw": "carso", "car_review": "info", "life": "carso", "benefits": "info"}
+        "bmw": "carso", "car_review": "info", "life": "carso", "benefits": "info", "issue": "carso"}
     assert len(data["keywords"]) == 400
     assert cfg.trends_path == ROOT / "keywords" / "carso" / "trends.csv"
+
+
+def test_carso_package_personas_issue():
+    data = build_data(load_config(ROOT / "config_carso.toml"))
+    site = data["site"]
+    pkg = site["package"]
+    assert pkg["font"] == "바른히피" and "바른히피" in pkg["fontCss"]
+    assert (pkg["bodySize"], pkg["headingSize"], pkg["hashtags"], pkg["images"], pkg["dailyGoal"]) == (15, 19, 8, 3, 5)
+    assert pkg["types"] == {"bmw": "mixed", "car_review": "search", "life": "home", "benefits": "search", "issue": "home"}
+    personas = {p["key"]: p for p in site["personas"]}
+    assert [p["label"] for p in site["personas"]] == ["BMW 오너", "생활·가전", "육아·가정", "혜택·절세"]
+    assert personas["bmw"]["topics"] == ["bmw", "car_review"] and personas["family"]["topics"] == []
+    assert all(p["text"] for p in site["personas"])
+    # 실시간 이슈 글감은 CSV 없는 가상 주제로 들어감
+    assert site["issue"] is True
+    issue = data["topics"][-1]
+    assert issue["key"] == "issue" and issue["issue"] is True and issue["label"] == "실시간 이슈"
+    assert issue["persona"] and issue["audience"] and issue["disclaimer"]
+    assert not any(r[1] == "issue" for r in data["keywords"])
+
+
+def _carso_with(tmp_path, extra: str):
+    """config_carso.toml 끝에 TOML 조각을 덧붙여 읽는다 (같은 표를 다시 쓰지 않도록 [site.*] 는 갈아끼움)."""
+    import shutil
+
+    src = (ROOT / "config_carso.toml").read_text(encoding="utf-8")
+    for d in ("style", "keywords"):
+        shutil.copytree(ROOT / d, tmp_path / d)
+    head, _, rest = src.partition("# 발행 패키지")
+    tail = rest[rest.index("[generator]"):]
+    (tmp_path / "c.toml").write_text(head + extra + "\n" + tail, encoding="utf-8")
+    return load_config(tmp_path / "c.toml")
+
+
+def test_carso_extras_are_validated(tmp_path):
+    import pytest
+
+    ok = _carso_with(tmp_path, '[site.package]\npost_types = { life = "home" }\n')
+    assert ok.site.package == {"post_types": {"life": "home"}} and ok.site.issue == {}
+    bad = [
+        '[site.package]\npost_types = { life = "viral" }\n',            # 없는 글 유형
+        '[site.package]\npost_types = { issue = "home" }\n',            # [site.issue] 없이 issue 주제
+        '[site.package]\nhashtags = -1\n',
+        '[site.package]\nfonts = "x"\n',                                # 오타
+        '[[site.personas]]\nkey = "a"\nlabel = "A"\ntext = "t"\n[[site.personas]]\nkey = "a"\nlabel = "B"\ntext = "t"\n',
+        '[[site.personas]]\nkey = "a"\nlabel = "A"\ntext = "t"\ntopics = ["nope"]\n',
+        '[site.issue]\nlabel = "이슈"\npersona = "p"\n',                 # audience 없음
+        '[site.issue]\nlabel = "이슈"\npersona = "p"\naudience = "a"\nvoice = "nope"\n',
+    ]
+    for i, extra in enumerate(bad):
+        sub = tmp_path / str(i)
+        sub.mkdir()
+        with pytest.raises(ValueError):
+            _carso_with(sub, extra)
 
 
 def test_carso_page_has_its_own_name_and_colors(tmp_path):

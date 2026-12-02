@@ -64,6 +64,50 @@ file = "style/voice_carso_info.md"
 greeting = ""
 center = false
 
+# 발행 패키지: 글 유형(홈판형/혼합형/검색형) → 제목 후보 → 초안 + 이미지 장면 3장 + 해시태그 8개 + CTA
+[site.package]
+font = "바른히피"                                       # 네이버 에디터 글꼴 이름 (화면 안내에 씀)
+font_css = '"나눔손글씨 바른히피", "NanumBarunhipi"'     # 본문 복사 서식에 붙는 글꼴 이름
+body_size = 15        # 본문 글자 크기 (네이버 에디터 숫자)
+heading_size = 19     # 소제목 크기, 굵게
+hashtags = 8
+images = 3
+daily_goal = 5        # 하루 발행 목표 (발행 이력 버튼에 '오늘 2/5편'처럼 보임)
+post_types = { bmw = "mixed", car_review = "search", life = "home", benefits = "search", issue = "home" }
+
+# 경험 메모가 비었을 때 도입부·마무리에 넣는 1인칭 가상 경험담의 화자. topics 의 주제를 고르면 기본으로 선택됨
+[[site.personas]]
+key = "bmw"
+label = "BMW 오너"
+topics = ["bmw", "car_review"]
+text = "BMW 세단을 출퇴근과 주말 나들이에 타는 오너. 계절이 바뀔 때마다 차 상태를 챙기고, 경고등이나 소모품 교체 앞에서 한 번쯤 당황해 본 적이 있다."
+
+[[site.personas]]
+key = "home"
+label = "생활·가전"
+topics = ["life"]
+text = "맞벌이 살림을 하며 계절 가전과 집안일을 직접 챙기는 사람. 세탁·정리·난방비 줄이기를 이것저것 해 보고, 효과가 있었던 방법만 남겨 둔다."
+
+[[site.personas]]
+key = "family"
+label = "육아·가정"
+text = "초등학생 아이를 키우는 부모. 등하교와 집안일 사이에 차량 이동, 각종 신청과 서류를 짬짬이 처리한다."
+
+[[site.personas]]
+key = "money"
+label = "혜택·절세"
+topics = ["benefits", "issue"]
+text = "가계부를 직접 쓰는 직장인. 신청 기간을 놓쳐 혜택을 못 받은 적이 있어서, 이제는 환급·지원금 일정을 달력에 적어 둔다."
+
+# 실시간 이슈 모드: 크리에이터 어드바이저 '실시간 유입/트렌드' 키워드를 붙여넣어 글감으로 만듦
+[site.issue]
+label = "실시간 이슈"
+name = "실시간 이슈 (크리에이터 어드바이저 트렌드)"
+voice = "carso"
+persona = "자동차와 생활 정보를 정리하는 네이버 블로그 'so의 정보 차고'의 운영자 카쏘. 지금 많이 찾는 이슈를 독자가 바로 써먹을 수 있는 방법·조건·일정 중심으로 정리한다."
+audience = "방금 뉴스나 검색어를 보고 '그래서 나는 뭘 하면 되지?'가 궁금한 20~50대"
+disclaimer = "이슈와 관련된 내용은 발행 시점 기준이며 이후 바뀔 수 있습니다. 공식 발표와 기관 공지를 함께 확인하세요."
+
 [generator]
 engine = "template"
 model = "claude-opus-5-5"

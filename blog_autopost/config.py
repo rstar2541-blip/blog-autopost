@@ -59,6 +59,13 @@ class SiteConfig:
     colors: dict = field(default_factory=dict)       # 밝은 화면 색 덮어쓰기 (예: leaf = "#1f5fa8")
     colors_dark: dict = field(default_factory=dict)  # 어두운 화면 색 덮어쓰기
     voices: list[VoiceConfig] = field(default_factory=list)
+    package: dict = field(default_factory=dict)      # [site.package] 발행 패키지(글 유형·제목 후보·이미지·해시태그·CTA). 비우면 꺼짐
+    personas: list = field(default_factory=list)     # [[site.personas]] 가상 경험담 프리셋
+    issue: dict = field(default_factory=dict)        # [site.issue] 실시간 이슈 모드. 비우면 꺼짐
+
+
+POST_TYPES = ("home", "mixed", "search")   # 홈판형, 혼합형, 검색형
+PACKAGE_KEYS = {"font", "font_css", "body_size", "heading_size", "hashtags", "images", "daily_goal", "post_types"}
 
 
 @dataclass
@@ -178,4 +185,43 @@ def _load_site(raw: dict, root: Path, author: dict, topics: dict[str, TopicConfi
     keys = [v.key for v in site.voices]
     if len(keys) != len(set(keys)):
         raise ValueError(f"site.voices의 key가 겹칩니다: {keys}")
+    _check_extras(site, set(keys), set(topics))
     return site
+
+
+def _check_extras(site: SiteConfig, voice_keys: set[str], topic_keys: set[str]) -> None:
+    """[site.package], [[site.personas]], [site.issue] 값 확인."""
+    if site.issue:
+        if "issue" in topic_keys:
+            raise ValueError("주제 키 'issue'는 [site.issue] 실시간 이슈 모드가 씁니다. 다른 이름으로 바꿔 주세요.")
+        for need in ("label", "persona", "audience"):
+            if not site.issue.get(need):
+                raise ValueError(f"site.issue.{need} 를 적어 주세요.")
+        voice = site.issue.get("voice", "")
+        if voice and voice not in voice_keys:
+            raise ValueError(f"site.issue.voice '{voice}'가 site.voices에 없습니다: {sorted(voice_keys)}")
+        topic_keys = topic_keys | {"issue"}
+    pkg = site.package
+    if pkg:
+        unknown = set(pkg) - PACKAGE_KEYS
+        if unknown:
+            raise ValueError(f"site.package에 모르는 항목이 있습니다: {sorted(unknown)} (쓸 수 있는 것: {sorted(PACKAGE_KEYS)})")
+        for name in ("body_size", "heading_size", "hashtags", "images", "daily_goal"):
+            if name in pkg and (not isinstance(pkg[name], int) or pkg[name] < 0):
+                raise ValueError(f"site.package.{name} 는 0 이상의 정수여야 합니다: {pkg[name]!r}")
+        for key, kind in pkg.get("post_types", {}).items():
+            if key not in topic_keys:
+                raise ValueError(f"site.package.post_types의 주제 '{key}'가 없습니다: {sorted(topic_keys)}")
+            if kind not in POST_TYPES:
+                raise ValueError(f"site.package.post_types.{key} 는 {POST_TYPES} 중 하나여야 합니다: {kind!r}")
+    seen = set()
+    for p in site.personas:
+        for need in ("key", "label", "text"):
+            if not p.get(need):
+                raise ValueError(f"site.personas 항목에 {need} 가 없습니다: {p}")
+        if p["key"] in seen:
+            raise ValueError(f"site.personas의 key가 겹칩니다: {p['key']}")
+        seen.add(p["key"])
+        for t in p.get("topics", []):
+            if t not in topic_keys:
+                raise ValueError(f"site.personas '{p['key']}'의 주제 '{t}'가 없습니다: {sorted(topic_keys)}")
