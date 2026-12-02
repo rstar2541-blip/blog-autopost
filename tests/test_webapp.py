@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_build_data_shape():
     data = build_data(load_config(ROOT / "config.toml"))
-    assert [t["label"] for t in data["topics"]] == ["모종·텃밭", "조경", "여성기업·관급", "BMW"]
+    assert [t["label"] for t in data["topics"]] == ["모종·텃밭", "조경", "여성기업·관급", "실시간 이슈"]
     assert len(data["keywords"]) >= 400
     ids = [r[0] for r in data["keywords"]]
     assert len(ids) == len(set(ids))
@@ -25,10 +25,41 @@ def test_build_data_shape():
     assert voices["grandpa"]["greeting"] == "안녕하세요, 꼬몽할배입니다."
     assert voices["grandpa"]["center"] is False
     assert data["site"]["blogId"] == "samil5240"
-    # 카쏘 글공방에만 있는 기능은 꺼져 있음 (발행 이력은 두 곳 모두)
-    assert data["site"]["package"] is None
-    assert data["site"]["personas"] == [] and data["site"]["issue"] is False
-    assert not any(t.get("issue") for t in data["topics"])
+    assert not any(r[1] == "issue" or r[0].startswith("BM-") for r in data["keywords"])
+
+
+def test_kkomongmom_package_personas_issue():
+    """꼬몽맘 글공방: 글 유형·제목 후보·발행 패키지, 화자에 붙은 프리셋, 이슈 종류가 켜져 있음."""
+    site = build_data(load_config(ROOT / "config.toml"))["site"]
+    pkg = site["package"]
+    assert pkg["types"] == {"seedling": "mixed", "landscaping": "mixed", "women_biz": "search", "issue": "mixed"}
+    assert (pkg["hashtags"], pkg["images"], pkg["dailyGoal"]) == (8, 3, 3)
+    assert set(pkg["titles"]) == {"quote", "hooks", "home", "mixed", "search"}
+    assert all("BMW" not in v for v in pkg["titles"].values())
+    # CTA 규칙: 수익 연결 앞부분별. {지역} 은 [author] region 으로 채움
+    assert set(pkg["cta"]) == {"쿠팡", "시공문의", "애드센스", "애드포스트"}
+    assert "{지역}" not in pkg["cta"]["시공문의"] and "[문의:" in pkg["cta"]["시공문의"]
+    assert "{상품}" in pkg["cta"]["쿠팡"]  # 상품은 화면에서 키워드마다 채움
+    # 화자 프리셋: 꼬몽맘·꼬몽할배 화자에 하나씩
+    personas = {p["key"]: p for p in site["personas"]}
+    assert [p["label"] for p in site["personas"]] == ["꼬몽맘", "꼬몽할배"]
+    assert personas["mom"]["voices"] == ["kkomongmom"] and personas["grandpa"]["voices"] == ["grandpa"]
+    assert all(p["role"] and p["scenes"] and p["text"] for p in site["personas"])
+    # 입찰 조건·법규·시공 수치는 화자와 상관없이 확인 표시
+    assert all(w in site["factCheck"] for w in ("입찰", "법령", "시공 수치"))
+    issue = site["issue"]
+    assert issue["label"] == "실시간 이슈" and issue["memoLabel"] == "확인한 사실 (선택)"
+    kinds = {k["key"]: k for k in issue["kinds"]}
+    assert list(kinds) == ["bid", "fund", "weather", "trend"]
+    assert (kinds["bid"]["topic"], kinds["bid"]["type"]) == ("women_biz", "search")
+    assert kinds["weather"]["topic"] == "seedling" and kinds["trend"]["topic"] == ""
+    assert all(k["hint"] and k["label"] for k in issue["kinds"])
+
+
+def test_page_template_has_no_bmw_examples_for_kkomongmom():
+    html = render_page(load_config(ROOT / "config.toml"))
+    payload = re.search(r"const DATA = (\{.*?\});\n", html).group(1)
+    assert "BMW" not in payload and "BM-0" not in payload
 
 
 def test_build_web_embeds_data_safely(tmp_path):
@@ -83,7 +114,8 @@ def test_carso_package_personas_issue():
     assert personas["bmw"]["topics"] == ["bmw", "car_review"] and personas["family"]["topics"] == []
     assert all(p["text"] for p in site["personas"])
     # 실시간 이슈 글감은 CSV 없는 가상 주제로 들어감
-    assert site["issue"] is True
+    assert site["issue"]["label"] == "실시간 이슈" and site["issue"]["kinds"] == []  # 이슈 종류 없이 키워드만 붙여넣는 방식
+    assert site["issue"]["inputLabel"].startswith("크리에이터 어드바이저")
     issue = data["topics"][-1]
     assert issue["key"] == "issue" and issue["issue"] is True and issue["label"] == "실시간 이슈"
     assert issue["persona"] and issue["audience"] and issue["disclaimer"]
@@ -108,6 +140,10 @@ def test_carso_extras_are_validated(tmp_path):
 
     ok = _carso_with(tmp_path, '[site.package]\npost_types = { life = "home" }\n')
     assert ok.site.package == {"post_types": {"life": "home"}} and ok.site.issue == {}
+    kinds = _carso_with(tmp_path / "k", '[site.issue]\nlabel = "이슈"\npersona = "p"\naudience = "a"\n'
+                        '[[site.issue.kinds]]\nkey = "b"\nlabel = "B"\nhint = "h"\ntopic = "life"\ntype = "home"\n')
+    assert build_data(kinds)["site"]["issue"]["kinds"] == [
+        {"key": "b", "label": "B", "hint": "h", "topic": "life", "type": "home", "example": ""}]
     bad = [
         '[site.package]\npost_types = { life = "viral" }\n',            # 없는 글 유형
         '[site.package]\npost_types = { issue = "home" }\n',            # [site.issue] 없이 issue 주제
@@ -117,6 +153,16 @@ def test_carso_extras_are_validated(tmp_path):
         '[[site.personas]]\nkey = "a"\nlabel = "A"\ntext = "t"\ntopics = ["nope"]\n',
         '[site.issue]\nlabel = "이슈"\npersona = "p"\n',                 # audience 없음
         '[site.issue]\nlabel = "이슈"\npersona = "p"\naudience = "a"\nvoice = "nope"\n',
+        '[site.issue]\nlabel = "이슈"\npersona = "p"\naudience = "a"\ncolour = "x"\n',      # 모르는 항목
+        '[site.issue]\nlabel = "이슈"\npersona = "p"\naudience = "a"\n[[site.issue.kinds]]\nkey = "b"\nlabel = "B"\n',  # hint 없음
+        '[site.issue]\nlabel = "이슈"\npersona = "p"\naudience = "a"\n[[site.issue.kinds]]\nkey = "b"\nlabel = "B"\nhint = "h"\ntopic = "nope"\n',
+        '[site.issue]\nlabel = "이슈"\npersona = "p"\naudience = "a"\n[[site.issue.kinds]]\nkey = "b"\nlabel = "B"\nhint = "h"\ntype = "viral"\n',
+        '[site.issue]\nlabel = "이슈"\npersona = "p"\naudience = "a"\n[[site.issue.kinds]]\nkey = "b"\nlabel = "B"\nhint = "h"\n'
+        '[[site.issue.kinds]]\nkey = "b"\nlabel = "C"\nhint = "h"\n',                       # key 겹침
+        '[site.package.cta]\n"쿠팡" = ""\n',
+        '[site.package.titles]\nheadline = "x"\n',                                    # 모르는 제목 예시
+        '[[site.personas]]\nkey = "a"\nlabel = "A"\ntext = "t"\nvoices = ["nope"]\n',
+        '[[site.personas]]\nkey = "a"\nlabel = "A"\ntext = "t"\nmood = "x"\n',
     ]
     for i, extra in enumerate(bad):
         sub = tmp_path / str(i)

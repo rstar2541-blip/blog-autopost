@@ -39,8 +39,8 @@ def test_daily_makes_due_drafts_and_updates_csv(workspace, capsys):
     assert expected[0] == "SG-098" and "SG-096" not in expected and "SG-001" in expected
 
     assert run("--today", "2026-11-04", "daily", "--engine", "template") == 0
-    assert "초안 4편 완료" in capsys.readouterr().out
-    for topic in ["seedling", "landscaping", "women_biz", "bmw"]:
+    assert "초안 3편 완료" in capsys.readouterr().out
+    for topic in ["seedling", "landscaping", "women_biz"]:
         assert len(list((workspace / "drafts" / topic).glob("*.html"))) == 1
     assert list((workspace / "drafts" / "seedling").glob("*_SG-098_*.html"))
     statuses = {r.id: r.status for r in kw.load(csv_path)}
@@ -62,11 +62,11 @@ def test_next_by_id_and_force(workspace, capsys):
 
 
 def test_done_skip_and_unknown_id(workspace, capsys):
-    assert run("done", "BM-005", "--url", "https://blog.naver.com/x/1") == 0
-    assert run("skip", "BM-006") == 0
-    rows = kw.load(workspace / "keywords" / "04_bmw.csv")
-    assert rows[4].status == "published" and rows[4].post_url.endswith("/1")
-    assert rows[5].status == "skip"
+    assert run("done", "WB-005", "--url", "https://blog.naver.com/x/1") == 0
+    assert run("skip", "WB-006") == 0
+    rows = {r.id: r for r in kw.load(workspace / "keywords" / "03_women_biz_public.csv")}
+    assert rows["WB-005"].status == "published" and rows["WB-005"].post_url.endswith("/1")
+    assert rows["WB-006"].status == "skip"
     assert run("done", "XX-999") == 1
     assert "찾을 수 없습니다" in capsys.readouterr().out
 
@@ -80,8 +80,8 @@ def test_calendar_html(workspace):
 
 
 def test_publish_requires_wordpress_and_blocks_unfilled(workspace, capsys, monkeypatch):
-    assert run("next", "--id", "BM-001", "--engine", "template") == 0
-    md = next((workspace / "drafts" / "bmw").glob("*BM-001*.md"))
+    assert run("next", "--id", "LS-001", "--engine", "template") == 0
+    md = next((workspace / "drafts" / "landscaping").glob("*LS-001*.md"))
     capsys.readouterr()
 
     # 네이버 주제는 복사·붙여넣기 안내
@@ -91,7 +91,7 @@ def test_publish_requires_wordpress_and_blocks_unfilled(workspace, capsys, monke
     # 워드프레스로 전환
     cfg = (workspace / "config.toml").read_text(encoding="utf-8")
     cfg = cfg.replace('platform = "naver"         # 워드프레스', 'platform = "wordpress"  # 워드프레스')
-    cfg = cfg.replace('# wp_env_prefix = "WP_BMW"', 'wp_env_prefix = "WP_BMW"')
+    cfg = cfg.replace('# wp_env_prefix = "WP_LS"', 'wp_env_prefix = "WP_LS"')
     (workspace / "config.toml").write_text(cfg, encoding="utf-8")
 
     posted = []
@@ -112,8 +112,8 @@ def test_publish_requires_wordpress_and_blocks_unfilled(workspace, capsys, monke
     assert run("publish", str(md)) == 0
     assert posted[0][2]["status"] == "draft"
     assert "📷 사진" in posted[0][1]
-    rows = kw.load(workspace / "keywords" / "04_bmw.csv")
-    assert rows[0].post_url == "https://wp.example/?p=5" and rows[0].status == "draft"
+    row = next(r for r in kw.load(workspace / "keywords" / "02_landscaping.csv") if r.id == "LS-001")
+    assert row.post_url == "https://wp.example/?p=5" and row.status == "draft"
 
 
 def test_drafts_use_voice_greeting_and_center_align(workspace):

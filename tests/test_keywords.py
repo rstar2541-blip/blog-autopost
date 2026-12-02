@@ -11,13 +11,23 @@ CSVS = sorted((ROOT / "keywords").glob("0*.csv"))  # trends.csv 는 캘린더가
 CARSO_CSVS = sorted((ROOT / "keywords" / "carso").glob("0*.csv"))
 
 
-def test_four_calendars_exist():
+def test_three_calendars_exist():
+    # BMW 캘린더는 카쏘 블로그 전용으로 keywords/carso/ 로 옮김 (꼬몽맘 블로그와 겹치지 않게)
     assert [p.name for p in CSVS] == [
         "01_seedling_garden.csv",
         "02_landscaping.csv",
         "03_women_biz_public.csv",
-        "04_bmw.csv",
     ]
+
+
+def test_kkomongmom_calendars_grew_and_do_not_overlap():
+    rows = [r for p in CSVS for r in kw.load(p)]
+    assert all(len(kw.load(p)) >= 130 for p in CSVS)
+    keywords = [r.keyword for r in rows]
+    assert len(keywords) == len(set(keywords)), "꼬몽맘 캘린더끼리 키워드가 겹침"
+    assert not any("BMW" in r.keyword for r in rows)
+    cats = {r.category for r in kw.load(CSVS[0])}
+    assert "계절관리" in cats
 
 
 @pytest.mark.parametrize("path", CSVS + CARSO_CSVS, ids=lambda p: p.parent.name + "/" + p.stem)
@@ -37,13 +47,13 @@ def test_calendar_is_complete(path):
 
 
 def test_carso_calendars_exist():
-    assert [p.name for p in CARSO_CSVS] == ["01_car_review.csv", "02_life_tips.csv", "03_benefits.csv"]
+    assert [p.name for p in CARSO_CSVS] == ["01_car_review.csv", "02_life_tips.csv", "03_benefits.csv", "04_bmw.csv"]
 
 
 def test_carso_config_points_at_calendars():
     cfg = load_config(ROOT / "config_carso.toml")
     assert list(cfg.topics) == ["bmw", "car_review", "life", "benefits"]
-    assert cfg.topics["bmw"].csv == ROOT / "keywords" / "04_bmw.csv"  # 꼬몽맘 글공방과 같은 BMW 캘린더
+    assert cfg.topics["bmw"].csv == ROOT / "keywords" / "carso" / "04_bmw.csv"
     for topic in cfg.topics.values():
         assert topic.csv.is_file()
     keywords = [r.keyword for t in cfg.topics.values() for r in kw.load(t.csv)]
@@ -57,7 +67,7 @@ def test_csv_has_bom_for_excel():
 
 def test_config_points_at_calendars():
     cfg = load_config(ROOT / "config.toml")
-    assert set(cfg.topics) == {"seedling", "landscaping", "women_biz", "bmw"}
+    assert set(cfg.topics) == {"seedling", "landscaping", "women_biz"}
     for topic in cfg.topics.values():
         assert topic.csv.is_file()
 

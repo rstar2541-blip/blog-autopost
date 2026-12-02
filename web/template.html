@@ -152,6 +152,7 @@ textarea { resize: vertical; min-height: 92px; line-height: 1.5; }
 .post .ph-경험 { background: #fff1e1; color: #a8550a; }
 .post .ph-확인 { background: #fdebe9; color: #b42318; }
 .post .ph-제휴 { background: #e3f7ee; color: #047857; }
+.post .ph-문의, .post .ph-링크 { background: #f1e8ff; color: #6b3fa0; }
 .post .stream-cursor { display: inline-block; width: 8px; height: 1em; background: #2f7a4c; vertical-align: text-bottom; animation: blink 1s steps(2) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .post .stream-cursor { animation: none; } }
@@ -239,6 +240,19 @@ mark.q { background: transparent; color: var(--leaf); font-weight: 700; }
 .cta { background: var(--bg); border-radius: 8px; padding: 10px 12px; font-size: 14px; line-height: 1.7; }
 .cta .ph { border-radius: 4px; padding: 1px 5px; font-weight: 700; background: var(--link-bg); color: var(--link); }
 .raw { white-space: pre-wrap; font-size: 13px; margin: 0; }
+.cta .ph-문의, .cta .ph-링크 { background: var(--photo-bg); color: var(--photo); }
+.c-ask { background: var(--photo-bg); color: var(--photo); }
+/* 화자 · 경험 틀 */
+.who { display: grid; gap: 8px; }
+.who-h { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.who-h .lbl { margin: 0; }
+.check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
+.check input { width: 16px; height: 16px; accent-color: var(--leaf); margin: 0; }
+.persona { margin: 0; border-left: 3px solid var(--leaf); padding: 2px 0 2px 10px; font-size: 13px; color: var(--muted); }
+.persona b { color: var(--ink); font-weight: 600; }
+.issue-note input { background: var(--panel); }
+.file-btn { position: relative; overflow: hidden; display: inline-flex; align-items: center; }
+.file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .post.pkg { font-family: var(--font-pkg, var(--font-post)); font-size: var(--pkg-body, 15px); }
 .post.pkg h2, .post.pkg h3 { font-size: var(--pkg-head, 19px); font-weight: 700; }
 /* 블로그별 색·글꼴 ([site] colors) */
@@ -253,7 +267,7 @@ mark.q { background: transparent; color: var(--leaf); font-weight: 700; }
     </div>
     <div class="top-r">
       <div class="stats" id="stats"></div>
-      <button class="hist-btn" id="hist-btn" type="button" aria-expanded="false" aria-controls="hist"><b>발행 이력</b><span id="hist-today"></span></button>
+      <button class="hist-btn" id="hist-btn" type="button" aria-expanded="false" aria-controls="hist"><b>발행 이력 동기화</b><span id="hist-today"></span></button>
     </div>
   </header>
   <div class="note" id="note" hidden></div>
@@ -319,9 +333,26 @@ const ymd = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate(
 
 // ------------------------------------------------------------------ 발행 패키지·글 유형·경험담 프리셋·실시간 이슈 (설정 파일에 있을 때만 켜짐)
 const PKG = DATA.site.package || null;
-const PERSONAS = DATA.site.personas || [];
+const PERSONAS = (DATA.site.personas || []).map(p => ({ voices: [], topics: [], role: "", scenes: "", ...p }));
 const PRESET = Object.fromEntries(PERSONAS.map(p => [p.key, p]));
 const HAS_ISSUE = !!DATA.site.issue;
+const ISSUE = DATA.site.issue || {};
+const KINDS = ISSUE.kinds || [];
+const KIND = Object.fromEntries(KINDS.map(x => [x.key, x]));
+// 화자에 붙은 프리셋(꼬몽맘 글공방): 화자 버튼이 프리셋도 고름. 실제 운영자라 '가상 경험담' 대신 '경험 틀'이라 부름
+const VOICE_PERSONA = PERSONAS.some(p => p.voices.length);
+const frameWord = p => p?.voices?.length ? "경험 틀" : "가상 경험담";
+// 경험 메모가 비었을 때 쓸 프리셋. k.preset: "" = 끔, "auto" = 지금 화자의 프리셋, 그 밖 = 고른 프리셋
+function personaFor(k, voiceKey) {
+  if (!k || k.preset === "") return null;
+  if (PRESET[k.preset]) return PRESET[k.preset];
+  return k.preset === "auto" ? PERSONAS.find(p => p.voices.includes(voiceKey)) || null : null;
+}
+const FACTS = DATA.site.factCheck || "가격, 비율, 법령, 제도 요건, 한도, 신고 기한";
+const TT = { quote: "'BMW 배터리 방전', '이 경고등'", hooks: "'이것', '이 방법', '이 경고등', '이 습관'",
+  home: "겨울 아침 시동 걸기 전 '이 3가지'만 확인하세요, 긴급출동 부를 일 줄어듭니다",
+  mixed: "'BMW 배터리 방전' 겨울마다 반복되는 이유 3가지, 이것만 바꿔도 줄어듭니다",
+  search: "'BMW 배터리 방전' 원인 3가지와 점프 시동 순서, 긴급출동 전에 해 볼 것", ...(PKG?.titles || {}) };
 // 글 유형: draft 는 초안 프롬프트, title 은 제목 후보 프롬프트에 들어감
 const TYPES = {
   home: { label: "홈판형", hint: "네이버 홈 피드용 · 호기심 지시어 제목과 공감 이야기 · 1,200~2,000자",
@@ -330,25 +361,25 @@ const TYPES = {
     length: "본문 분량은 공백 포함 1,200~2,000자입니다.",
     keyword: "키워드는 제목, 첫 문단, 소제목 1곳에만 자연스럽게 넣습니다.",
     faq: "끝에 '자주 묻는 질문'은 질문 2개로 짧게 두고, 마무리 문단으로 맺습니다.",
-    title: "'이것', '이 방법', '이 경고등', '이 습관' 같은 호기심 지시어를 적극적으로 쓰고, 독자가 겪는 장면이나 놓치면 생기는 손해를 앞세웁니다. 검색 키워드는 뒤쪽에 와도 됩니다. 예: 겨울 아침 시동 걸기 전 '이 3가지'만 확인하세요, 긴급출동 부를 일 줄어듭니다" },
+    title: `${TT.hooks} 같은 호기심 지시어를 적극적으로 쓰고, 독자가 겪는 장면이나 놓치면 생기는 손해를 앞세웁니다. 검색 키워드는 뒤쪽에 와도 됩니다. 예: ${TT.home}` },
   mixed: { label: "혼합형", hint: "검색 키워드 + 공감 도입 · 홈과 검색 둘 다 노림 · 1,800~2,500자",
     lead: "공감 장면 2~3줄 뒤 바로 결론을 굵게 1~2줄로 주고, 이어서 방법과 이유를 풉니다.",
     structure: "소제목(##) 4~5개, 필요하면 번호 목록과 표를 씁니다. 표는 휴대폰에서 보이도록 4칸 이하로 만듭니다.",
     length: "본문 분량은 공백 포함 1,800~2,500자입니다.",
     keyword: "키워드는 제목, 첫 문단, 소제목 1~2곳에 자연스럽게 넣고 억지로 반복하지 않습니다.",
     faq: "끝에 '자주 묻는 질문' 소제목과 질문 2~3개, 짧은 마무리 문단을 둡니다.",
-    title: "검색 키워드를 앞쪽에 두고, 뒤쪽은 실익(아끼는 돈·시간, 막을 수 있는 고장)과 이유를 강조합니다. 호기심 지시어는 1개까지. 예: 'BMW 배터리 방전' 겨울마다 반복되는 이유 3가지, 이것만 바꿔도 줄어듭니다" },
+    title: `검색 키워드를 앞쪽에 두고, 뒤쪽은 실익(아끼는 돈·시간, 막을 수 있는 손해)과 이유를 강조합니다. 호기심 지시어는 1개까지. 예: ${TT.mixed}` },
   search: { label: "검색형", hint: "검색 유입용 · 키워드를 앞세운 정보 정리 · 2,000~3,000자",
     lead: "첫 문단에서 검색한 사람이 가장 궁금해할 답(원인·방법·기간·조건)을 먼저 요약합니다.",
     structure: "소제목(##) 4~6개에 검색어 변형을 자연스럽게 넣고, 순서·조건은 번호 목록과 4칸 이하 표로 정리합니다.",
     length: "본문 분량은 공백 포함 2,000~3,000자입니다.",
     keyword: "핵심 키워드는 제목 맨 앞, 첫 문단, 소제목 2곳에 넣고 억지로 반복하지 않습니다.",
     faq: "끝에 '자주 묻는 질문' 소제목과 질문 3개, 짧은 마무리 문단을 둡니다.",
-    title: "검색 키워드를 맨 앞에 그대로 두고, 무엇을 알려 주는지(원인·방법·기간·조건·비용)를 분명히 씁니다. 지시어보다 정보와 실익을 앞세웁니다. 예: 'BMW 배터리 방전' 원인 3가지와 점프 시동 순서, 긴급출동 전에 해 볼 것" },
+    title: `검색 키워드를 맨 앞에 그대로 두고, 무엇을 알려 주는지(원인·방법·기간·조건·비용)를 분명히 씁니다. 지시어보다 정보와 실익을 앞세웁니다. 예: ${TT.search}` },
 };
 const TITLE_RULES = `제목 규칙 (네이버 크리에이터 어드바이저 '메인 유입 트렌드' 양식)
-- 핵심 키워드나 후킹 대상 1~2곳을 작은따옴표(' ')로 감쌉니다. 예: 'BMW 배터리 방전', '이 경고등'
-- 구체적인 숫자나 결과를 넣습니다: N가지, N단계, N분, 수리비 OO만 원, 수명 O배 같은 것. 금액·배수·기간은 공식 자료나 널리 알려진 범위로 본문에서 근거를 댈 수 있을 때만 쓰고, 애매하면 N가지·N단계 같은 구조 숫자를 씁니다.
+- 핵심 키워드나 후킹 대상 1~2곳을 작은따옴표(' ')로 감쌉니다. 예: ${TT.quote}
+- 구체적인 숫자나 결과를 넣습니다: N가지, N단계, N분, 비용 수백만 원, 수명 O배 같은 것. 금액·배수·기간은 공식 자료나 널리 알려진 범위로 본문에서 근거를 댈 수 있을 때만 쓰고, 애매하면 N가지·N단계 같은 구조 숫자를 씁니다.
 - 물음표로 끝내지 않습니다. '~하세요', '~입니다', '~부터 보세요', '~는 금물', '~이유', '~차이 납니다', '~총정리'처럼 단호하게 맺거나 궁금증을 풀어 주는 말로 끝냅니다.
 - 25~40자. 네이버 모바일에서 두 줄을 넘지 않게 씁니다.
 - 충격·경악·무조건·100% 같은 낚시 표현, 본문이 지킬 수 없는 약속, 운영자가 겪지 않은 결과("제가 30만 원 아꼈어요")는 쓰지 않습니다.`;
@@ -373,11 +404,12 @@ function keyword(id) {
   const base = KW.get(id) || state.kw[id]?.custom;
   if (!base) return null;
   const s = state.kw[id] || {};
-  const topicPreset = PERSONAS.find(p => p.topics.includes(base.topic))?.key || "";
+  const topicPreset = VOICE_PERSONA ? "auto" : PERSONAS.find(p => p.topics.includes(base.topic))?.key || "";
   return { ...base, id, status: s.status || base.status || "todo", memo: s.memo || "", postUrl: s.postUrl || "", updatedAt: s.updatedAt || "",
     publishedAt: s.publishedAt || "",
     postType: TYPES[s.postType] ? s.postType : TYPES[base.postType] ? base.postType : TYPES[PKG?.types?.[base.topic]] ? PKG.types[base.topic] : "mixed",
-    preset: s.preset != null && (s.preset === "" || PRESET[s.preset]) ? s.preset : topicPreset,   // "" = 프리셋 없음
+    preset: s.preset != null && (s.preset === "" || PRESET[s.preset] || (VOICE_PERSONA && s.preset === "auto")) ? s.preset : topicPreset,   // "" = 없음, "auto" = 화자의 프리셋
+    issueNote: typeof s.issueNote === "string" ? s.issueNote : base.note || "", kind: KIND[base.kind] ? base.kind : "",
     titles: Array.isArray(s.titles) ? s.titles : [], titleType: s.titleType || "", pickedTitle: s.pickedTitle || "" };
 }
 function allKeywords() {
@@ -445,6 +477,10 @@ const Store = {
     $("save-state").textContent = "메모 입력 중…";
     this.timers[id] = setTimeout(() => this.saveKw(id, { memo }), 900);
   },
+  saveNoteSoon(id, issueNote) {
+    clearTimeout(this.timers["n:" + id]);
+    this.timers["n:" + id] = setTimeout(() => this.saveKw(id, { issueNote }), 900);
+  },
   saveTitleSoon(id, pickedTitle) {
     clearTimeout(this.timers["t:" + id]);
     this.timers["t:" + id] = setTimeout(() => this.saveKw(id, { pickedTitle }), 900);
@@ -479,8 +515,8 @@ function note(text, tone) {
 }
 
 // ------------------------------------------------------------------ 마크다운 → 네이버 미리보기 HTML
-const PH = /\[(사진|경험 추가|확인 필요|제휴):\s*([^\]]+)\]/g;
-const PH_ICON = { "사진": "📷", "경험 추가": "✍️", "확인 필요": "⚠️", "제휴": "🔗" };
+const PH = /\[(사진|경험 추가|확인 필요|제휴|문의|링크):\s*([^\]]+)\]/g;
+const PH_ICON = { "사진": "📷", "경험 추가": "✍️", "확인 필요": "⚠️", "제휴": "🔗", "문의": "📞", "링크": "📎" };
 function inline(s) {
   let t = esc(s);
   t = t.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, (m, label, url) => `<a href="${url}" target="_blank" rel="noopener">${label}</a>`);
@@ -529,26 +565,41 @@ function mdToHtml(md) {
   return out.join("\n");
 }
 function countPlaceholders(md) {
-  const c = { "사진": 0, "경험 추가": 0, "확인 필요": 0, "제휴": 0 };
+  const c = { "사진": 0, "경험 추가": 0, "확인 필요": 0, "제휴": 0, "문의": 0, "링크": 0 };
   for (const m of String(md).matchAll(PH)) c[m[1]]++;
   return c;
 }
 
 // ------------------------------------------------------------------ 프롬프트
-// 경험 메모 · 경험담 프리셋에 따라 바뀌는 규칙. 메모가 있으면 메모가 실제 경험, 비어 있고 프리셋이 있으면 가상 경험담
-function experienceRules(k) {
+// 경험 메모 · 프리셋에 따라 바뀌는 규칙. 메모가 있으면 메모가 실제 경험(가장 우선), 비어 있고 프리셋이 있으면
+// 화자에 붙은 프리셋은 '경험 틀'(반복해서 겪는 일), 주제에 붙은 프리셋은 '가상 경험담'
+function experienceRules(k, voiceKey) {
   const memo = (k.memo || "").trim();
-  const p = PRESET[k.preset];
+  const p = personaFor(k, voiceKey);
   const noInvent = "- 경험 메모에 없는 구체적 경험(날짜, 수량, 매출, 사건, 가족·고객 이야기)을 만들어내지 않습니다. 경험이 들어가면 좋은 자리에는 [경험 추가: 무엇을 쓰면 좋은지]라고 표시합니다.";
   if (!p) return { memoLine: memo || "(없음: 경험이 필요한 자리는 [경험 추가] 표시로 남겨 주세요)", block: "", firstRule: noInvent, virtual: false };
-  if (memo) return { memoLine: memo, virtual: false, firstRule: "- 경험 메모와 아래 경험담 규칙 말고는 경험을 만들어내지 않습니다. [경험 추가] 표시는 쓰지 않습니다.",
+  const who = p.role ? `${p.label} (${p.role})` : p.label;
+  const frame = frameWord(p), linked = p.voices.length > 0;
+  const base = { persona: p.key, label: p.label, frame };
+  if (memo) return { ...base, memoLine: memo, virtual: false, firstRule: "- 경험 메모와 아래 경험 규칙 말고는 경험을 만들어내지 않습니다. [경험 추가] 표시는 쓰지 않습니다.",
     block: `
-경험담 (이 규칙이 문체 가이드의 경험 관련 규칙보다 우선)
-- 운영자 경험 메모가 실제 경험입니다. 도입부(인사 바로 뒤)와 마무리(맺음말 바로 앞)에 메모 내용을 1인칭으로 자연스럽게 풀어 씁니다.
-- 말투와 상황은 '${p.label}' 화자 설정을 참고합니다: ${p.text}
-- 메모에 없는 구체적 사실(날짜, 금액, 차종, 가족 이야기)은 더하지 않습니다.
+경험 (이 규칙이 문체 가이드의 경험 관련 규칙보다 우선)
+- 운영자 경험 메모가 실제 경험이고 무엇보다 우선합니다. 도입부(인사 바로 뒤)와 마무리(맺음말 바로 앞)에 메모 내용을 1인칭으로 자연스럽게 풀어 씁니다.
+- 말투와 시선은 '${who}' 화자 설정을 참고합니다: ${p.text}
+- 메모에 없는 구체적 사실(날짜, 금액, 모델·업체·현장 이름, 가족 이야기)은 더하지 않습니다.
 ` };
-  return { memoLine: "(비어 있음: 아래 '경험담' 규칙대로 가상 화자의 경험을 씁니다)", virtual: true,
+  if (linked) return { ...base, memoLine: `(비어 있음: 아래 '${frame}' 규칙대로 화자의 1인칭 경험을 씁니다)`, virtual: true,
+    firstRule: "- 도입부·마무리 경험 틀 말고는 경험을 만들어내지 않습니다. 경험이 들어갈 만한 자리는 일반적인 설명으로 쓰고, [경험 추가] 표시는 쓰지 않습니다.",
+    block: `
+${frame} (경험 메모가 비어 있어 '${who}' 화자의 경험 틀을 씁니다. 이 규칙이 문체 가이드의 경험 관련 규칙보다 우선)
+- 화자: ${p.text}
+- 도입부(인사 바로 뒤)와 마무리(맺음말 바로 앞)에 이 화자의 1인칭 경험을 각각 2~4줄 자연스럽게 넣습니다. "해마다 이맘때면", "현장에서 자주 보는 일"처럼 반복해서 겪는 일로 쓰고, 빈칸이나 [경험 추가] 표시는 쓰지 않습니다.${p.scenes ? `
+- 쓸 만한 장면: ${p.scenes}` : ""}
+- 한 번의 사건처럼 사실 확인이 될 세부는 만들지 않습니다: 구체적인 날짜, 금액·견적·낙찰가, 업체·기관·발주처·현장 이름, 가족·고객 이야기, 받은 지원금 같은 숫자.
+- 특정 상품을 직접 써 봤다거나 효과를 봤다는 후기는 쓰지 않습니다 (광고 표시 기준).
+- 본문 중간의 정보(방법, 수치, 제도)는 경험으로 메우지 않습니다. ${FACTS} 같은 항목은 화자가 겪어 봐서 안다는 투로 단정하지 않고 아래 원칙대로 [확인 필요]로 남깁니다.
+` };
+  return { ...base, memoLine: "(비어 있음: 아래 '경험담' 규칙대로 가상 화자의 경험을 씁니다)", virtual: true,
     firstRule: "- 도입부·마무리 경험담 말고는 경험을 만들어내지 않습니다. 경험이 들어갈 만한 자리는 일반적인 설명으로 쓰고, [경험 추가] 표시는 쓰지 않습니다.",
     block: `
 경험담 (경험 메모가 비어 있어 '${p.label}' 프리셋을 씁니다. 이 규칙이 문체 가이드의 경험 관련 규칙보다 우선)
@@ -561,13 +612,30 @@ function experienceRules(k) {
 ` };
 }
 
+// 수익 연결(monetize) → CTA 규칙. 설정 [site.package.cta] 에서 가장 길게 맞는 앞부분. 없으면 제휴 링크 기본 규칙
+function ctaRule(k) {
+  const mon = String(k.monetize || "");
+  const product = mon.includes(":") ? mon.split(":").slice(1).join(":").trim() : "";
+  const key = Object.keys(PKG?.cta || {}).filter(x => mon.startsWith(x)).sort((a, b) => b.length - a.length)[0];
+  if (key) return PKG.cta[key].replaceAll("{상품}", product || "관련 상품");
+  return `${product ? `[제휴: ${product} 링크] 자리를 꼭 1개 넣습니다.` : "[제휴: 글과 어울리는 상품 종류 링크] 자리를 꼭 1개 넣습니다."} 상품을 직접 써 봤다는 말은 경험 메모에 있을 때만 씁니다.`;
+}
+
+// 실시간 이슈 글감: 이슈 종류 설명 + 운영자가 확인한 사실만 사실로 씀
+function issueLines(k) {
+  const kd = KIND[k.kind], fact = (k.issueNote || "").trim();
+  return `
+- 실시간 이슈 글감입니다${kd ? ` (${kd.label}). ${kd.hint}` : "."}
+- ${fact ? `운영자가 확인한 사실: ${fact}
+  이 사실만 확정된 내용으로 쓰고, 여기에 없는 공고 번호·날짜·금액·조건은 지어내지 말고 [확인 필요]로 남깁니다.` : "당신은 이 이슈의 최신 소식을 모르니 사건·발표 내용을 지어내지 말고, 검색한 사람이 바로 할 일(방법·조건·일정·주의점) 중심으로 쓰고 날짜·금액은 [확인 필요]로 남깁니다."}`;
+}
+
 function buildPrompt(k, voiceKey, picked) {
   const t = TOPIC[k.topic];
   const v = voiceOf(voiceKey);
-  const ex = experienceRules(k);
+  const ex = experienceRules(k, voiceKey);
   const ty = PKG ? TYPES[k.postType] : null;
   const nImg = PKG?.images || 3, nTag = PKG?.hashtags || 8;
-  const coupang = String(k.monetize).startsWith("쿠팡") ? String(k.monetize).split(":")[1] || "관련 상품" : "";
   const pkgRules = !PKG ? "" : `
 [글 유형] ${ty.label}
 ${picked ? `[확정 제목] ${picked}\n- 운영자가 고른 제목입니다. 한 글자도 바꾸지 않고 '제목:' 줄에 그대로 쓰고, 본문은 이 제목이 약속한 내용(숫자, 이유, 방법)을 꼭 다룹니다.` : `${TITLE_RULES}\n- 이번 글 유형의 제목: ${ty.title}`}
@@ -575,7 +643,7 @@ ${picked ? `[확정 제목] ${picked}\n- 운영자가 고른 제목입니다. �
 [발행 패키지] 본문과 함께 아래를 만듭니다.
 - 해시태그 ${nTag}개: 본문 핵심어 위주로, 띄어쓰기 없이 #으로 시작합니다. 핵심 키워드 변형 2~3개와 상황·대상 태그를 섞습니다.
 - 이미지 ${nImg}장 장면 가이드: 실사풍 사진 장면입니다. 글자·자막·숫자·로고를 넣지 않고 한눈에 무슨 내용인지 알 수 있게 묘사합니다. 사람은 얼굴보다 손, 뒷모습, 사물 위주로 씁니다.
-- CTA 2~4줄: 수익 연결(${k.monetize})에 맞춰 씁니다. ${coupang ? `[제휴: ${coupang} 링크] 자리를 꼭 1개 넣습니다.` : "[제휴: 글과 어울리는 상품 종류 링크] 자리를 꼭 1개 넣습니다."} 상품을 직접 써 봤다는 말은 경험 메모에 있을 때만 씁니다. 마지막 줄은 댓글·이웃추가처럼 가벼운 행동을 권합니다.
+- CTA 2~4줄: 수익 연결(${k.monetize})에 맞춰 씁니다. ${ctaRule(k)} 마지막 줄은 댓글·이웃추가처럼 가벼운 행동을 권합니다.
 
 [본문 서식] 네이버 에디터에서 '${PKG.font}' 글꼴 ${PKG.bodySize} 크기 본문, 소제목 ${PKG.headingSize} 크기 굵게, ${v.center ? "가운데 정렬로 올립니다. 한 줄 15~25자로 끊어 쓰고 소제목은 12자 안팎으로 짧게" : "왼쪽 정렬로 올립니다. 문단은 2~4문장, 소제목은 짧게"} 씁니다. 본문은 맺음말까지만 쓰고 CTA는 ===CTA=== 아래에만 씁니다.
 `;
@@ -617,9 +685,9 @@ ${picked ? `[확정 제목] ${picked}\n- 운영자가 고른 제목입니다. �
 ${pkgRules}${ex.block}
 지어내지 말 것 (가장 중요, 문체 가이드보다 우선)
 ${ex.firstRule}
-- 가격, 비율, 법령, 제도 요건, 한도, 신고 기한, 차량 사양처럼 바뀌거나 틀리기 쉬운 사실은 확실하지 않으면 단정하지 말고 [확인 필요: 무엇을 확인할지]라고 표시합니다.
+- ${FACTS}처럼 바뀌거나 틀리기 쉬운 사실은 확실하지 않으면 단정하지 말고 [확인 필요: 무엇을 확인할지]라고 표시합니다.
 - ${PKG ? `사진 자리는 [사진: 이미지 1 · 짧은 장면]부터 [사진: 이미지 ${nImg} · 짧은 장면]까지 정확히 ${nImg}개를 넣고, ===이미지=== 장면 가이드와 순서를 맞춥니다. 문체 가이드의 사진 개수보다 이 규칙이 우선입니다.` : "사진이 들어가면 좋은 자리에 [사진: 찍을 장면] 표시를 6~10개 넣습니다."}
-- ${PKG ? "본문에는 [제휴] 표시를 넣지 않습니다. 제휴 링크 자리는 CTA에만 둡니다." : "제휴 상품을 소개하기 좋은 자리가 있으면 [제휴: 상품 종류] 표시를 1~2개 넣습니다. 상품명이나 링크는 쓰지 않습니다."}
+- ${PKG ? "본문에는 [제휴]·[문의]·[링크] 표시를 넣지 않습니다. 그런 자리는 CTA에만 둡니다." : "제휴 상품을 소개하기 좋은 자리가 있으면 [제휴: 상품 종류] 표시를 1~2개 넣습니다. 상품명이나 링크는 쓰지 않습니다."}
 - 본문에 광고 고지, 면책 문구는 넣지 않습니다. 필요한 문구는 프로그램이 따로 붙입니다.
 
 [문체 가이드]
@@ -628,7 +696,7 @@ ${v.text}
 [이번 글]
 - 핵심 키워드: ${k.keyword}
 - 제목 아이디어: ${k.title}
-- 분류: ${k.category}${k.issue ? "\n- 실시간 이슈 키워드입니다. 당신은 이 이슈의 최신 소식을 모르니 사건·발표 내용을 지어내지 말고, 검색한 사람이 바로 할 일(방법·조건·일정·주의점) 중심으로 쓰고 날짜·금액은 [확인 필요]로 남깁니다." : ""}
+- 분류: ${k.category}${k.issue ? issueLines(k) : ""}
 - 검색 의도: ${k.intent} → ${INTENT_GUIDE[k.intent] || INTENT_GUIDE["정보"]}
 - 발행 예정: ${k.month}월 ${k.week}주차 (검색이 가장 많은 달: ${trendOf(k.id)?.peak || k.peak}월${trendOf(k.id)?.peak ? ", 네이버 데이터랩 최근 3년 기준" : ""})
 - 수익 연결: ${k.monetize}
@@ -650,7 +718,7 @@ function buildTitlePrompt(k) {
 - 핵심 키워드: ${k.keyword}
 - 제목 아이디어: ${k.title}
 - 검색 의도: ${k.intent}
-- 지금 ${NOW_MONTH}월, 검색이 가장 많은 달 ${tr?.peak || k.peak}월${k.issue ? "\n- 실시간 이슈 키워드입니다. 이슈 내용을 지어내지 말고 독자가 바로 할 일 중심으로 씁니다." : ""}
+- 지금 ${NOW_MONTH}월, 검색이 가장 많은 달 ${tr?.peak || k.peak}월${k.issue ? `\n- 실시간 이슈 글감입니다${KIND[k.kind] ? ` (${KIND[k.kind].label})` : ""}. ${(k.issueNote || "").trim() ? `운영자가 확인한 사실: ${k.issueNote.trim()} (이 사실 말고는 지어내지 않음)` : "이슈 내용을 지어내지 말고 독자가 바로 할 일 중심으로 씁니다."}` : ""}
 - 운영자 경험 메모: ${(k.memo || "").trim() || "(없음)"} (제목에 운영자 경험을 쓰려면 메모에 있는 것만)
 
 [글 유형] ${ty.label}: ${ty.title}
@@ -661,30 +729,35 @@ ${TITLE_RULES}
 JSON 배열 하나만 답합니다. 예: [{"title": "제목", "hook": "노리는 점 10~20자"}] (5개)`;
 }
 
-// 실시간 이슈 키워드 → 이 블로그의 글감 (JSON)
-function buildIssuePrompt(words, memo) {
+// 실시간 이슈 키워드 → 이 블로그의 글감 (JSON). kind: 이슈 종류([site.issue.kinds]), 없으면 크리에이터 어드바이저 키워드
+function buildIssuePrompt(words, memo, kindKey) {
+  const kd = KIND[kindKey];
   const topics = DATA.topics.map(t => `- ${t.key}: ${t.name} · 독자: ${t.audience}`).join("\n");
-  return `당신은 아래 네이버 블로그의 기획자입니다. 운영자가 네이버 크리에이터 어드바이저 '실시간 유입/트렌드'에서 지금 뜨는 키워드를 붙여넣었습니다. 이 블로그에서 쓸 만한 글감으로 바꿔 주세요.
+  const what = kd ? `방금 생긴 '${kd.label}' 이슈를 적었습니다.\n[이슈 종류] ${kd.label}: ${kd.hint}`
+    : "네이버 크리에이터 어드바이저 '실시간 유입/트렌드'에서 지금 뜨는 키워드를 붙여넣었습니다.";
+  return `당신은 아래 네이버 블로그의 기획자입니다. 운영자가 ${what}
+이 블로그에서 쓸 만한 글감으로 바꿔 주세요.
 
-[운영자] ${DATA.topics[0].persona}
+[운영자] ${TOPIC.issue?.persona || DATA.topics[0].persona}
 [블로그 주제 (topic에 쓸 키)]
 ${topics}
 
 [오늘] ${ymd(today)}
 [키워드]
 ${words.map(w => "- " + w).join("\n")}
-[운영자 참고 메모] ${memo || "(없음)"}
+[${kd ? "운영자가 확인한 사실" : "운영자 참고 메모"}] ${memo || "(없음)"}
 
 규칙
 - 키워드마다 글감 1개. 각도가 확실히 다른 좋은 글감이 있으면 2개까지.
-- 당신은 이 키워드가 왜 뜨는지 최신 소식을 모릅니다. 사건이나 발표 내용을 지어내지 말고, 이 키워드를 검색한 사람이 바로 궁금해할 것(방법, 조건, 일정, 비교, 주의할 점)을 다루는 각도로 잡습니다.
-- 블로그 주제와 거리가 먼 키워드(연예인, 정치, 사건·사고 가십 등)는 skip을 true로 하고 reason에 이유를 짧게 씁니다.
-- type: 홈 피드 공감형이면 home, 검색 키워드가 분명하면 search, 둘 다면 mixed.
+- 당신은 이 키워드가 왜 뜨는지 최신 소식을 모릅니다. ${kd ? "운영자가 확인한 사실 말고는 " : ""}사건이나 발표 내용을 지어내지 말고, 이 키워드를 검색한 사람이 바로 궁금해할 것(방법, 조건, 일정, 비교, 주의할 점)을 다루는 각도로 잡습니다.
+- 블로그 주제와 거리가 먼 키워드(연예인, 정치, 사건·사고 가십 등)는 skip을 true로 하고 reason에 이유를 짧게 씁니다.${kd?.topic ? `
+- topic은 따로 이유가 없으면 ${kd.topic}. 내용이 다른 주제에 더 가까우면 그 주제를 씁니다.` : ""}
+- type: 홈 피드 공감형이면 home, 검색 키워드가 분명하면 search, 둘 다면 mixed.${kd?.type ? ` 따로 이유가 없으면 ${kd.type}.` : ""}
 - intent: ${Object.keys(INTENT_GUIDE).join(", ")} 중 하나.
 - title: 제목 아이디어 25~40자, 핵심 키워드를 작은따옴표(' ')로 감쌉니다.
 - why: 지금 쓸 만한 이유 25자 이내 (지어낸 사실 없이).
 
-JSON 배열 하나만 답합니다. 예: [{"keyword": "", "topic": "${DATA.topics[0].key}", "type": "mixed", "intent": "정보", "title": "", "why": "", "skip": false, "reason": ""}]`;
+JSON 배열 하나만 답합니다. 예: [{"keyword": "", "topic": "${kd?.topic || DATA.topics[0].key}", "type": "${kd?.type || "mixed"}", "intent": "정보", "title": "", "why": "", "skip": false, "reason": ""}]`;
 }
 
 function parseImages(text) {
@@ -723,7 +796,7 @@ function finalizeBody(body, k, cta) {
   if (String(k.monetize).startsWith("쿠팡")) parts.push("> " + COUPANG);
   parts.push(body.trim());
   if (cta) parts.push(cta.trim());   // CTA 는 본문 끝(면책 문구 앞)에도 붙여 한 번에 복사되게
-  const disc = TOPIC[k.topic]?.disclaimer;
+  const disc = (k.issue && TOPIC.issue?.disclaimer) || TOPIC[k.topic]?.disclaimer;
   if (disc) parts.push("---\n\n*" + disc + "*");
   return parts.join("\n\n");
 }
@@ -731,8 +804,10 @@ function finalizeBody(body, k, cta) {
 // 프로그램이 붙이는 체크리스트 (가상 경험담 표시, 제목 숫자, 쿠팡 고지)
 function extraChecks(k, p, title, ex) {
   const out = [];
-  if (ex.virtual) out.push(`가상 경험담: 도입부·마무리의 1인칭 경험은 '${PRESET[k.preset].label}' 프리셋으로 만든 장면이에요. 실제와 다르면 고치거나 지워 주세요.`);
+  if (ex.virtual) out.push(`${ex.frame}: 도입부·마무리의 1인칭 경험은 '${ex.label}' ${ex.frame === "경험 틀" ? "화자 설정" : "프리셋"}으로 만든 장면이에요. 실제와 다르면 고치거나 지워 주세요.`);
+  if (k.issue) out.push("실시간 이슈 글: 공고·발표 원문(번호·날짜·금액·조건)과 본문을 한 번 더 맞춰 보세요.");
   if (PKG && /\d/.test(title || "")) out.push("제목 속 숫자가 본문 내용·공식 자료와 맞는지 확인하세요.");
+  if (PKG && /\[문의/.test(p.cta || "")) out.push("CTA의 [문의] 자리에 실제 연락 방법(전화번호·카카오톡 채널·블로그 문의)을 넣으세요.");
   if (PKG && /\[제휴/.test(p.cta || "") && !String(k.monetize).startsWith("쿠팡")) out.push("CTA에 쿠팡 파트너스 링크를 넣는다면 글 첫머리에 대가성 문구를 붙이세요: " + COUPANG);
   return out;
 }
@@ -759,6 +834,11 @@ async function flushInputs(id) {
     clearTimeout(Store.timers[id]);
     await Store.saveKw(id, { memo: memoEl.value });
   }
+  const noteEl = $("issue-note");
+  if (noteEl && noteEl.value.trim() !== (keyword(id)?.issueNote || "").trim()) {
+    clearTimeout(Store.timers["n:" + id]);
+    await Store.saveKw(id, { issueNote: noteEl.value.trim() });
+  }
   const titleEl = $("picked-title");
   if (titleEl && titleEl.value.trim() !== (keyword(id)?.pickedTitle || "")) {
     clearTimeout(Store.timers["t:" + id]);
@@ -774,7 +854,7 @@ async function generate() {
   const sample = await getSample();
   if (!sample) { note(NO_CLAUDE, "warn"); return; }
   const picked = PKG ? k.pickedTitle : "";
-  const ex = experienceRules(k);
+  const ex = experienceRules(k, state.voice);
   state.generating = true; state.streamText = ""; state.editing = false;
   state.ctl = new AbortController();
   renderDesk();
@@ -790,7 +870,7 @@ async function generate() {
       kwId: k.id, topic: k.topic, keyword: k.keyword,
       title, meta: p.meta, tags: PKG ? p.tags.slice(0, PKG.hashtags || 8) : p.tags,
       body: finalizeBody(p.body, k, PKG ? p.cta : ""), checklist: extraChecks(k, p, title, ex).concat(p.checklist),
-      voice: state.voice, truncated: !!res.truncated, virtual: ex.virtual ? k.preset : "",
+      voice: state.voice, truncated: !!res.truncated, virtual: ex.virtual ? ex.persona : "",
       createdAt: new Date().toISOString(),
     };
     if (PKG) Object.assign(draft, { postType: k.postType, cta: p.cta, images: p.images, imagesRaw: p.images.length ? "" : p.imagesRaw });
@@ -835,7 +915,8 @@ async function makeTitles() {
 
 // ------------------------------------------------------------------ 실시간 이슈 (크리에이터 어드바이저 키워드 붙여넣기)
 const ISSUE_LS = "glgongbang-issue";
-const issueState = { text: "", memo: "", ideas: [], ...(lsGet(ISSUE_LS) || {}) };
+const issueState = { text: "", memo: "", ideas: [], kind: KINDS[0]?.key || "", ...(lsGet(ISSUE_LS) || {}) };
+if (!KIND[issueState.kind]) issueState.kind = KINDS[0]?.key || "";
 const saveIssueLocal = () => lsSet(ISSUE_LS, issueState);
 // 복사해 온 순위표에서 순위 숫자, ▲▼, NEW 같은 표시를 걷어 내고 키워드만 남김
 function parseIssueKeywords(text) {
@@ -848,12 +929,14 @@ function parseIssueKeywords(text) {
   }
   return out.slice(0, 20);
 }
-function normIdea(x) {
+// kd: 이슈 종류 (기본 주제·유형), note: 운영자가 확인한 사실 → 글감에 붙어 초안까지 감
+function normIdea(x, kd, note) {
   const kw = String(x?.keyword || "").trim();
   if (!kw) return null;
-  return { keyword: kw, topic: TOPIC[x.topic] ? x.topic : (HAS_ISSUE ? "issue" : DATA.topics[0].key),
-    type: TYPES[x.type] ? x.type : "home", intent: INTENT_GUIDE[x.intent] ? x.intent : "정보",
-    title: String(x.title || kw).trim(), why: String(x.why || "").trim(), skip: !!x.skip, reason: String(x.reason || "").trim() };
+  return { keyword: kw, topic: TOPIC[x.topic] ? x.topic : TOPIC[kd?.topic] ? kd.topic : (HAS_ISSUE ? "issue" : DATA.topics[0].key),
+    type: TYPES[x.type] ? x.type : TYPES[kd?.type] ? kd.type : "home", intent: INTENT_GUIDE[x.intent] ? x.intent : "정보",
+    title: String(x.title || kw).trim(), why: String(x.why || "").trim(), skip: !!x.skip, reason: String(x.reason || "").trim(),
+    kind: kd?.key || (KIND[x.kind] ? x.kind : ""), note: String(note ?? x.note ?? "").trim() };
 }
 async function makeIssueIdeas() {
   issueState.text = $("issue-input").value; issueState.memo = $("issue-memo").value.trim(); saveIssueLocal();
@@ -864,8 +947,9 @@ async function makeIssueIdeas() {
   state.issueBusy = true; state.issueCtl = new AbortController(); renderIssue(true);
   let msg = "";
   try {
-    const list = await sample.json(buildIssuePrompt(words, issueState.memo), { signal: state.issueCtl.signal, modelTier: state.tier, cache: false });
-    const ideas = (Array.isArray(list) ? list : list?.ideas || []).map(normIdea).filter(Boolean);
+    const kd = KIND[issueState.kind];
+    const list = await sample.json(buildIssuePrompt(words, issueState.memo, issueState.kind), { signal: state.issueCtl.signal, modelTier: state.tier, cache: false });
+    const ideas = (Array.isArray(list) ? list : list?.ideas || []).map(x => normIdea(x, kd, issueState.memo)).filter(Boolean);
     if (!ideas.length) throw { code: "invalid_json" };
     issueState.ideas = ideas.concat(issueState.ideas.filter(o => !ideas.some(n => n.keyword === o.keyword))).slice(0, 30);
     saveIssueLocal();
@@ -890,21 +974,29 @@ async function addIssue(idea) {
   const id = "R-" + Date.now().toString(36);
   const custom = { topic: idea.topic, month: NOW_MONTH, week: WOM, category: "실시간 이슈", keyword: idea.keyword,
     title: idea.title || idea.keyword, intent: idea.intent || "정보", peak: NOW_MONTH, priority: "A",
-    monetize: "애드포스트", status: "todo", custom: true, issue: true, postType: idea.type || "home" };
+    monetize: issueMonetize(idea.topic), status: "todo", custom: true, issue: true, postType: idea.type || "home",
+    ...(KIND[idea.kind] ? { kind: idea.kind } : {}), ...(idea.note ? { note: idea.note } : {}) };
   issueState.ideas = issueState.ideas.filter(x => x.keyword !== idea.keyword || x.title !== idea.title); saveIssueLocal();
   state.selected = id; state.voice = voiceFor(id, custom.topic); state.editing = false; state.ownForm = false; note("");
   await Store.saveKw(id, { status: "todo", custom, postType: custom.postType });
   go();
 }
+// 이슈 글의 수익 연결: 그 주제 캘린더에서 가장 많이 쓴 것 (없으면 애드포스트)
+function issueMonetize(topic) {
+  const n = {};
+  for (const k of KW.values()) if (k.topic === topic) { const m = String(k.monetize).split(":")[0]; n[m] = (n[m] || 0) + 1; }
+  return Object.entries(n).sort((a, b) => b[1] - a[1])[0]?.[0] || "애드포스트";
+}
 function addIssueRaw() {
-  issueState.text = $("issue-input").value; saveIssueLocal();
+  issueState.text = $("issue-input").value; issueState.memo = $("issue-memo").value.trim(); saveIssueLocal();
+  const kd = KIND[issueState.kind];
   const words = parseIssueKeywords(issueState.text);
   if (!words.length) { $("issue-msg").textContent = "키워드를 한 줄에 하나씩 붙여넣어 주세요."; return; }
   const fresh = words.filter(w => !issueState.ideas.some(x => x.keyword === w))
-    .map(w => normIdea({ keyword: w, title: w, type: "home", why: "직접 추가" }));
+    .map(w => normIdea({ keyword: w, title: w, why: "직접 추가" }, kd, issueState.memo));
   issueState.ideas = fresh.concat(issueState.ideas).slice(0, 30); saveIssueLocal();
   renderIssue(true);
-  $("issue-msg").textContent = fresh.length ? `${fresh.length}개를 글감 목록에 올렸어요. 주제는 '${TOPIC[fresh[0].topic]?.label || ""}', 유형은 홈판형으로 들어가요.` : "이미 목록에 있는 키워드예요.";
+  $("issue-msg").textContent = fresh.length ? `${fresh.length}개를 글감 목록에 올렸어요. 주제는 '${TOPIC[fresh[0].topic]?.label || ""}', 유형은 ${TYPES[fresh[0].type].label}으로 들어가요.` : "이미 목록에 있는 키워드예요.";
 }
 
 // ------------------------------------------------------------------ 복사
@@ -975,7 +1067,7 @@ async function copyText(text, msg, btn, out = $("copy-msg")) {
 function copyPart(kind, d, btn) {
   if (kind === "title") return copyText(d.title, "제목을 복사했어요. 네이버 제목 칸에 붙여넣으세요.", btn);
   if (kind === "tags") return copyText(hashtagText(d), `해시태그 ${(d.tags || []).length}개를 복사했어요.`, btn);
-  if (kind === "cta") return copyText(plainMd(d.cta), "CTA 문구를 복사했어요. [제휴] 자리에 링크를 넣어 주세요.", btn);
+  if (kind === "cta") return copyText(plainMd(d.cta), `CTA 문구를 복사했어요.${/\[(제휴|문의|링크)/.test(d.cta || "") ? " [제휴]·[문의]·[링크] 자리를 채워 주세요." : ""}`, btn);
   if (kind === "images") return copyText(imagesText(d), "이미지 장면 가이드를 복사했어요.", btn);
   if (kind === "img") return copyText(d.images?.[+btn.dataset.i]?.prompt || "", "이미지 프롬프트를 복사했어요.", btn);
   if (kind === "all") {
@@ -1073,6 +1165,7 @@ function trendBox(k) {
   if (!HAS_TRENDS) return "";
   const tr = trendOf(k.id);
   const meta = DATA.trendMeta || {};
+  if (!tr && !k.custom) return `<div class="trend"><p class="trend-sum">새로 넣은 캘린더 키워드라 검색 추이를 아직 받지 않았어요. 성수기는 캘린더에 적은 <b>${k.peak}월</b>을 따랐어요. 컴퓨터에서 <code>python -m blog_autopost trends update</code>를 돌리면 그래프가 생겨요.</p></div>`;
   if (!tr) return `<div class="trend"><p class="trend-sum">캘린더에 없는 키워드라 검색 추이를 아직 받지 않았어요. Claude Code 대화창에 <b>"${esc(k.keyword)}" 검색 추이 확인해줘</b>라고 하면 데이터랩에서 찾아 드려요.</p></div>`;
   if (!tr.shape) return `<div class="trend"><p class="trend-sum">이 문구(<b>${esc(k.keyword)}</b>)는 최근 3년 동안 검색이 네이버 데이터랩 집계 기준에 못 미쳐서 월별 그래프가 없어요. 이렇게 긴 문구는 보통 경쟁 글도 적어서, 그대로 검색한 사람에게 닿기 쉬워요. 성수기는 캘린더에 적은 <b>${k.peak}월</b>을 따랐어요.</p></div>`;
   const low = tr.volume < 1;
@@ -1149,6 +1242,19 @@ function presetBox(k) {
       : "프리셋 없음: 메모가 비어 있으면 경험 자리는 [경험 추가] 표시로 남아요."}</p></div>`;
 }
 
+// 꼬몽맘 글공방: 화자 버튼 = 프리셋. 메모가 비면 그 화자의 경험 틀을 넣을지 체크
+function whoBox(k) {
+  const p = personaFor({ preset: "auto" }, state.voice);
+  const on = k.preset !== "";
+  return `<div class="who">
+    <div class="who-h"><span class="lbl">화자</span>
+      <div class="seg" role="group" aria-label="화자">${DATA.voices.map(v => `<button type="button" data-voice="${esc(v.key)}" aria-pressed="${state.voice === v.key}">${esc(v.label)}</button>`).join("")}</div>
+      ${p ? `<label class="check"><input type="checkbox" id="use-frame"${on ? " checked" : ""}>메모가 비면 화자 경험 넣기</label>` : ""}</div>
+    ${p ? `<p class="persona"><b>${esc(p.label)}</b>${p.role ? ` · ${esc(p.role)}` : ""}<br>${esc(p.text)}</p>` : ""}
+    <p class="hint" style="margin:0">${p && on ? `메모를 적으면 메모가 먼저예요. 비워 두면 <b>${esc(p.label)}</b>의 1인칭 경험 틀이 도입부와 마무리에 들어가요.` : "메모가 비어 있으면 경험 자리는 ✍️ [경험 추가] 표시로 남아요."} 입찰 조건·법규·시공 수치는 화자와 상관없이 ⚠️ 확인 표시로 남아요.</p>
+  </div>`;
+}
+
 function titleStep(k) {
   const ty = TYPES[k.postType];
   const stale = k.titles.length && TYPES[k.titleType] && k.titleType !== k.postType;
@@ -1174,7 +1280,7 @@ function pkgSection(k, d, c, left) {
   const imgs = d.images?.length ? `<ol class="imgs">${d.images.map((x, i) => `<li><span class="pos">이미지 ${esc(x.n)}${x.pos ? " · " + esc(x.pos) : ""}</span><span>${esc(x.scene)}</span>${x.prompt ? `<code>${esc(x.prompt)}</code><div><button class="btn sm" type="button" data-copy="img" data-i="${i}">프롬프트 복사</button></div>` : ""}</li>`).join("")}</ol>`
     : d.imagesRaw ? `<pre class="raw">${esc(d.imagesRaw)}</pre>` : `<p class="hint">이 초안은 이전 형식이라 장면 가이드가 없어요. [초안 다시 쓰기]로 만들 수 있어요.</p>`;
   return `<section class="pkg" aria-label="발행 패키지">
-    <div class="pkg-h"><h4>발행 패키지</h4><span class="badge">${esc(TYPES[d.postType]?.label || "이전 형식")}</span>${d.virtual && PRESET[d.virtual] ? `<span class="badge virtual">가상 경험담 · ${esc(PRESET[d.virtual].label)}</span>` : ""}
+    <div class="pkg-h"><h4>발행 패키지</h4><span class="badge">${esc(TYPES[d.postType]?.label || "이전 형식")}</span>${d.virtual && PRESET[d.virtual] ? `<span class="badge virtual">${frameWord(PRESET[d.virtual])} · ${esc(PRESET[d.virtual].label)}</span>` : ""}
       <div class="acts"><button class="btn naver sm" id="copy-all" type="button">전체 복사</button></div>
       <div class="status-line" id="copy-msg"></div></div>
     <div class="part">
@@ -1185,7 +1291,7 @@ function pkgSection(k, d, c, left) {
     <div class="part">
       <div class="part-h"><b>본문</b><span class="fmt">${esc(PKG.font)} ${PKG.bodySize} · 소제목 ${PKG.headingSize} 굵게 · ${center ? "가운데" : "왼쪽"} 정렬</span>
         <div class="acts"><button class="btn sm" id="edit" type="button">${state.editing ? "미리보기" : "직접 고치기"}</button><button class="btn sm naver" id="copy" type="button">본문 복사</button></div></div>
-      <div class="counts">${left ? `<span class="c-photo">📷 사진 ${c["사진"]}</span>${c["경험 추가"] ? `<span class="c-exp">✍️ 경험 ${c["경험 추가"]}</span>` : ""}<span class="c-warn">⚠️ 확인 ${c["확인 필요"]}</span>${c["제휴"] ? `<span class="c-link">🔗 제휴 ${c["제휴"]}</span>` : ""}` : `<span class="c-ok">채울 자리 없음 · 발행 준비 끝</span>`}</div>
+      <div class="counts">${left ? `<span class="c-photo">📷 사진 ${c["사진"]}</span>${c["경험 추가"] ? `<span class="c-exp">✍️ 경험 ${c["경험 추가"]}</span>` : ""}<span class="c-warn">⚠️ 확인 ${c["확인 필요"]}</span>${c["제휴"] ? `<span class="c-link">🔗 제휴 ${c["제휴"]}</span>` : ""}${c["문의"] + c["링크"] ? `<span class="c-ask">📞 문의·링크 ${c["문의"] + c["링크"]}</span>` : ""}` : `<span class="c-ok">채울 자리 없음 · 발행 준비 끝</span>`}</div>
       <div id="preview" class="phone">${state.editing ? "" : previewHtml(d)}</div>
       ${state.editing ? `<div class="editor"><label class="lbl" for="edit-body">본문 (마크다운)</label><textarea id="edit-body">${esc(d.body)}</textarea>
         <div class="row" style="margin-top:8px"><button class="btn primary" id="save-edit" type="button">고친 내용 저장</button><span class="hint">[사진: …] 같은 표시를 지우고 내용을 채운 뒤 저장하세요.</span></div></div>` : ""}
@@ -1200,7 +1306,7 @@ function pkgSection(k, d, c, left) {
       <div class="tags">${(d.tags || []).map(x => `<span>#${esc(String(x).replace(/\s+/g, ""))}</span>`).join("")}</div>
     </div>
     <div class="part">
-      <div class="part-h"><b>CTA 문구</b><span class="hint">본문 끝에도 들어 있어요</span>${d.cta ? `<div class="acts"><button class="btn sm" type="button" data-copy="cta">복사</button></div>` : ""}</div>
+      <div class="part-h"><b>CTA 문구</b><span class="hint">${esc(String(keyword(d.kwId)?.monetize || "").split(":")[0])} · 본문 끝에도 들어 있어요</span>${d.cta ? `<div class="acts"><button class="btn sm" type="button" data-copy="cta">복사</button></div>` : ""}</div>
       ${d.cta ? `<div class="cta">${inline(d.cta).replace(/\n/g, "<br>")}</div>` : `<p class="hint">이 초안은 이전 형식이라 CTA가 없어요. [초안 다시 쓰기]로 만들 수 있어요.</p>`}
     </div>
   </section>`;
@@ -1251,23 +1357,26 @@ function renderDesk(force) {
   const d = state.drafts[k.id];
   const t = TOPIC[k.topic];
   const c = d ? countPlaceholders(d.body) : null;
-  const left = c ? c["사진"] + c["경험 추가"] + c["확인 필요"] + c["제휴"] : 0;
+  const left = c ? Object.values(c).reduce((a, b) => a + b, 0) : 0;
   desk.innerHTML = `
     <div class="kw-head">
       <h3>${esc(k.keyword)}</h3>
       <p class="idea">${esc(k.title)}</p>
       <div class="meta"><span>${esc(t?.label || "")}</span><span>${k.custom ? (k.issue ? "실시간 이슈" : k.external ? "외부 발행" : "직접 추가") : `${k.month}월 ${k.week}주 발행`}</span><span>검색 성수기 ${trendOf(k.id)?.peak || k.peak}월</span><span>${esc(k.intent)}</span><span>${esc(k.monetize)}</span><span class="pill ${k.status}">${STATUS_LABEL[k.status]}</span></div>
     </div>
+    ${k.issue ? `<div class="issue-note"><label class="lbl" for="issue-note">${esc(KIND[k.kind]?.label ? KIND[k.kind].label + " · " : "")}확인한 이슈 내용</label>
+      <input id="issue-note" type="text" value="${esc(k.issueNote)}" placeholder="${esc(ISSUE.memoPlaceholder || "")}">
+      <p class="hint">여기 적은 사실만 확정된 내용으로 써요. 없는 번호·날짜·금액·조건은 ⚠️ 확인 표시로 남아요.</p></div>` : ""}
     ${trendBox(k)}
     <div>
       <label class="lbl" for="memo">경험 메모</label>
       <textarea id="memo" placeholder="직접 겪은 일, 숫자, 사진 목록을 적어 주세요.${DATA.site.memoExample ? " 예) " + esc(DATA.site.memoExample) : ""}">${esc(k.memo)}</textarea>
       <p class="hint">${PERSONAS.length ? "메모에 적은 내용이 실제 경험으로 먼저 들어가요." : "메모에 적은 내용만 경험으로 들어가요. 비워 두면 경험 자리는 표시만 남아요."}</p>
     </div>
-    ${PERSONAS.length ? presetBox(k) : ""}
+    ${VOICE_PERSONA ? whoBox(k) : PERSONAS.length ? presetBox(k) : ""}
     ${PKG ? titleStep(k) : ""}
     <div class="row">
-      ${DATA.voices.length > 1 ? `<div><span class="lbl">화자</span><div class="seg" role="group" aria-label="화자">
+      ${DATA.voices.length > 1 && !VOICE_PERSONA ? `<div><span class="lbl">화자</span><div class="seg" role="group" aria-label="화자">
         ${DATA.voices.map(v => `<button type="button" data-voice="${esc(v.key)}" aria-pressed="${state.voice === v.key}">${esc(v.label)}</button>`).join("")}</div></div>` : ""}
       <div><span class="lbl">꼼꼼함</span><div class="seg" role="group" aria-label="꼼꼼함">
         <button type="button" data-tier="default" aria-pressed="${state.tier === "default"}">보통</button>
@@ -1313,6 +1422,8 @@ function renderDesk(force) {
 
   wireTrend(k);
   $("memo").oninput = e => Store.saveMemoSoon(k.id, e.target.value);
+  $("issue-note")?.addEventListener("input", e => Store.saveNoteSoon(k.id, e.target.value.trim()));
+  $("use-frame")?.addEventListener("change", e => Store.saveKw(k.id, { preset: e.target.checked ? "auto" : "" }));
   desk.querySelectorAll("[data-voice]").forEach(b => b.onclick = () => { state.voice = b.dataset.voice; renderDesk(); });
   desk.querySelectorAll("[data-tier]").forEach(b => b.onclick = () => { state.tier = b.dataset.tier; renderDesk(); });
   $("gen")?.addEventListener("click", generate);
@@ -1350,12 +1461,12 @@ function renderLeft() {
   const tabs = $("left-tabs");
   if (!HAS_ISSUE) return;
   tabs.hidden = false;
-  tabs.innerHTML = `<div class="seg" role="group" aria-label="글감 고르는 곳">${[["calendar", "월별 캘린더"], ["issue", "실시간 이슈"]].map(([key, label]) =>
+  tabs.innerHTML = `<div class="seg" role="group" aria-label="글감 고르는 곳">${[["calendar", "월별 캘린더"], ["issue", ISSUE.label || "실시간 이슈"]].map(([key, label]) =>
     `<button type="button" data-left="${key}" aria-pressed="${state.left === key}">${label}</button>`).join("")}</div>`;
   tabs.querySelectorAll("[data-left]").forEach(b => b.onclick = () => { state.left = b.dataset.left; render(); });
   const issue = state.left === "issue";
   $("cal-view").hidden = issue; $("issue-view").hidden = !issue;
-  $("cal-h").textContent = issue ? "실시간 이슈" : "키워드 캘린더";
+  $("cal-h").textContent = issue ? ISSUE.label || "실시간 이슈" : "키워드 캘린더";
   if (issue) {
     $("cal-count").textContent = `이슈 글 ${allKeywords().filter(k => k.custom && k.issue).length}개`;
     renderIssue();
@@ -1366,21 +1477,24 @@ let issueSig = "";
 function renderIssue(force) {
   const box = $("issue-view");
   const mine = allKeywords().filter(k => k.custom && k.issue).sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
-  const sig = JSON.stringify([state.issueBusy, issueState.ideas, mine.map(k => [k.id, k.status]), state.selected]);
+  const sig = JSON.stringify([state.issueBusy, issueState.ideas, issueState.kind, mine.map(k => [k.id, k.status]), state.selected]);
   if (!force && sig === issueSig && box.childElementCount) return;
   issueSig = sig;
-  const busy = state.issueBusy;
+  const busy = state.issueBusy, kd = KIND[issueState.kind];
   const ideaCard = (x, i) => `<li class="icard${x.skip ? " skip" : ""}">
       <b>${esc(x.keyword)}</b>
       ${x.skip ? `<span class="m">건너뛰기 추천 · ${esc(x.reason || "블로그 주제와 거리가 있어요")}</span>`
-        : `<span>${quoteHi(x.title)}</span><span class="m">${esc(TOPIC[x.topic]?.label || "")} · ${esc(TYPES[x.type]?.label || "")} · ${esc(x.intent)}${x.why ? " · " + esc(x.why) : ""}</span>`}
+        : `<span>${quoteHi(x.title)}</span><span class="m">${KIND[x.kind] ? esc(KIND[x.kind].label) + " · " : ""}${esc(TOPIC[x.topic]?.label || "")} · ${esc(TYPES[x.type]?.label || "")} · ${esc(x.intent)}${x.why ? " · " + esc(x.why) : ""}</span>`}
       <div class="row"><button class="btn sm${x.skip ? "" : " primary"}" type="button" data-idea="${i}">이 글감으로 쓰기</button><button class="btn sm ghost" type="button" data-drop="${i}">빼기</button></div>
     </li>`;
   box.innerHTML = `<div class="issue">
-      <div><label class="lbl" for="issue-input">크리에이터 어드바이저 '실시간 유입/트렌드'에서 본 키워드</label>
-        <textarea id="issue-input" placeholder="한 줄에 하나씩 붙여넣으세요. 순위 숫자와 ▲▼ 표시는 알아서 지워요.">${esc(issueState.text)}</textarea></div>
-      <div><label class="lbl" for="issue-memo">무슨 이슈인지 한 줄 (선택)</label>
-        <input id="issue-memo" type="text" value="${esc(issueState.memo)}" placeholder="예: 오늘 발표된 ○○ 지원 확대 뉴스"></div>
+      ${KINDS.length ? `<div><span class="lbl">이슈 종류</span>
+        <div class="chips" role="group" aria-label="이슈 종류">${KINDS.map(x => `<button type="button" class="chip" data-kind="${esc(x.key)}" aria-pressed="${issueState.kind === x.key}">${esc(x.label)}</button>`).join("")}</div>
+        ${kd ? `<p class="hint" style="margin:6px 0 0">${esc(kd.hint)}${kd.topic ? ` <b>기본 주제: ${esc(TOPIC[kd.topic]?.label || "")} · ${esc(TYPES[kd.type]?.label || "혼합형")}</b>` : ""}</p>` : ""}</div>` : ""}
+      <div><label class="lbl" for="issue-input">${esc(ISSUE.inputLabel || "키워드")}</label>
+        <textarea id="issue-input" placeholder="${esc((ISSUE.placeholder || "") + (kd?.example ? "\n예: " + kd.example : ""))}">${esc(issueState.text)}</textarea></div>
+      <div><label class="lbl" for="issue-memo">${esc(ISSUE.memoLabel || "메모 (선택)")}</label>
+        <input id="issue-memo" type="text" value="${esc(issueState.memo)}" placeholder="${esc(ISSUE.memoPlaceholder || "")}"></div>
       <div class="row">${busy ? `<button class="btn" id="issue-stop" type="button">멈추기</button>`
         : `<button class="btn primary" id="issue-go" type="button">글감 만들기</button><button class="btn ghost" id="issue-raw" type="button">키워드 그대로 올리기</button>`}</div>
       <p class="status-line" id="issue-msg" style="margin:0">${busy ? "Claude가 키워드를 블로그 주제에 맞는 글감으로 바꾸는 중… (20초~1분)" : ""}</p>
@@ -1398,6 +1512,7 @@ function renderIssue(force) {
   $("issue-raw")?.addEventListener("click", addIssueRaw);
   $("issue-stop")?.addEventListener("click", () => state.issueCtl?.abort());
   box.querySelectorAll("[data-idea]").forEach(b => b.onclick = () => addIssue(issueState.ideas[+b.dataset.idea]));
+  box.querySelectorAll("[data-kind]").forEach(b => b.onclick = () => { keep(); issueState.kind = b.dataset.kind; saveIssueLocal(); renderIssue(true); });
   box.querySelectorAll("[data-drop]").forEach(b => b.onclick = () => { issueState.ideas.splice(+b.dataset.drop, 1); saveIssueLocal(); renderIssue(true); });
 }
 
@@ -1454,7 +1569,8 @@ function cleanCustom(c, fallback) {
   return { topic: TOPIC[c?.topic] ? c.topic : fallback.topic, month: m, week: Number.isInteger(c?.week) ? Math.min(4, Math.max(1, c.week)) : fallback.week,
     category: s(c?.category || fallback.category), keyword: s(c?.keyword || fallback.keyword), title: s(c?.title || fallback.title),
     intent: INTENT_GUIDE[c?.intent] ? c.intent : "정보", peak: Number.isInteger(c?.peak) ? c.peak : m, priority: ["A", "B", "C"].includes(c?.priority) ? c.priority : "B",
-    monetize: s(c?.monetize || ""), status: "todo", custom: true, ...(c?.issue ? { issue: true } : {}), ...(c?.external || !c ? { external: true } : {}),
+    monetize: s(c?.monetize || ""), status: "todo", custom: true,
+    ...(c?.issue ? { issue: true, ...(KIND[c.kind] ? { kind: c.kind } : {}), ...(c.note ? { note: s(c.note) } : {}) } : {}), ...(c?.external || !c ? { external: true } : {}),
     ...(TYPES[c?.postType] ? { postType: c.postType } : {}) };
 }
 function planImport(text) {
@@ -1523,6 +1639,32 @@ async function applyImport() {
   state.histPlan = null; renderPlan(); $("imp-text").value = "";
   $("hist-msg").textContent = fail ? `${list.length - fail}건 적용, ${fail}건은 저장하지 못했어요. 다시 가져오기 해 주세요.` : `${list.length}건을 적용했어요.`;
 }
+// 파일로 저장: downloads 기능이 있는 화면에서만 버튼이 보임 (없으면 복사·붙여넣기로)
+let DL = null;
+const dlReady = window.claude?.use ? claude.use("downloads").then(d => (DL = d)).catch(() => null) : Promise.resolve(null);
+const DL_OFF = ["unavailable", "not_granted", "capability_disabled", "capability_removed", "host_unavailable", "extension_not_enabled"];
+async function saveHistFile(btn) {
+  if (!DL) return;
+  const json = state.histFmt === "json";
+  const name = `${String(DATA.site.name).replace(/\s+/g, "-")}-발행이력-${ymd(new Date())}.${json ? "json" : "txt"}`;
+  const msg = $("hist-msg");
+  try {
+    await DL.save({ filename: name, data: exportText(state.histFmt) });
+    msg.textContent = "파일로 저장했어요. 다른 기기에서는 [파일 불러오기]로 읽으면 돼요.";
+  } catch (e) {
+    const code = e?.code;
+    msg.textContent = code === "declined" ? "저장을 취소했어요."
+      : code === "rate_limited" ? "저장 창이 이미 떠 있거나 너무 자주 눌렀어요. 잠시 뒤에 다시 눌러 주세요."
+      : code === "host_unavailable" ? "이 앱에서는 파일을 저장할 수 없어요. 브라우저나 컴퓨터에서 열거나 [복사]를 써 주세요."
+      : "파일 저장을 쓸 수 없어요. [복사]로 옮겨 주세요.";
+    if (DL_OFF.includes(code) || !code) btn.hidden = true;
+  }
+}
+function previewImport() {
+  state.histPlan = planImport($("imp-text").value);
+  if (!state.histPlan.length) { state.histPlan = null; $("hist-msg").textContent = "붙여넣은 내용이 없어요."; }
+  renderPlan();
+}
 function renderHistBtn() {
   const day = ymd(new Date());
   const n = allKeywords().filter(k => k.publishedAt === day).length;
@@ -1533,19 +1675,20 @@ function openHist(open) {
   state.histOpen = open; state.histPlan = null;
   const box = $("hist"); box.hidden = !open; renderHistBtn();
   if (!open) return;
-  box.innerHTML = `<div class="panel-h"><h2 id="hist-h">발행 이력 내보내기 · 가져오기</h2><button class="btn ghost sm" id="hist-close" type="button">닫기</button></div>
+  const ex = DATA.keywords[0] || ["SG-001", "", 1, 1, "", "고추 모종 심는 시기"];
+  box.innerHTML = `<div class="panel-h"><h2 id="hist-h">발행 이력 동기화</h2><button class="btn ghost sm" id="hist-close" type="button">닫기</button></div>
     <div class="sum" id="hist-sum"></div>
     <div class="hist-body">
       <div class="hist-col">
         <div class="part-h"><b>내보내기</b><div class="seg" role="group" aria-label="형식"><button type="button" data-fmt="json">JSON</button><button type="button" data-fmt="tsv">표 (텍스트)</button></div>
-          <div class="acts"><button class="btn sm" id="exp-copy" type="button">복사</button></div></div>
+          <div class="acts"><button class="btn sm" id="exp-copy" type="button">복사</button><button class="btn sm" id="exp-save" type="button" hidden>파일로 저장</button></div></div>
         <textarea id="exp-text" readonly aria-label="내보낸 발행 이력"></textarea>
-        <p class="hint" style="margin:0">발행·초안·건너뜀 상태, 글 주소, 발행일, 메모, 직접 추가한 글을 담아요. 표 형식은 엑셀·구글 시트에 그대로 붙여넣을 수 있어요.</p>
+        <p class="hint" style="margin:0">발행·초안·건너뜀 상태, 글 주소, 발행일, 메모, 직접 추가한 글과 실시간 이슈 글을 담아요. 다른 기기나 다른 브라우저에서 [불러오기]하면 같은 상태가 돼요. 표 형식은 엑셀·구글 시트에 그대로 붙여넣을 수 있어요.</p>
       </div>
       <div class="hist-col">
-        <div class="part-h"><b>가져오기</b></div>
-        <textarea id="imp-text" placeholder="내보낸 JSON이나 표를 그대로 붙여넣거나, 한 줄에 글 하나씩 적어 주세요.&#10;BM-001 https://blog.naver.com/${esc(DATA.site.blogId || "아이디")}/224… 2026-12-01&#10;겨울철 타이어 공기압 경고등 켜질 때 https://blog.naver.com/…"></textarea>
-        <p class="hint" style="margin:0">글 번호(BM-001), 제목이나 키워드, 글 주소, 발행일 중 아는 것만 적으면 돼요. 캘린더에서 같은 글을 찾아 발행으로 바꾸고, 없는 글은 새로 추가해요. 이미 발행한 글을 되돌리지는 않아요.</p>
+        <div class="part-h"><b>불러오기</b><div class="acts"><label class="btn sm file-btn">파일 불러오기<input type="file" id="imp-file" accept=".json,.txt,.tsv,application/json,text/plain" aria-label="발행 이력 파일 불러오기"></label></div></div>
+        <textarea id="imp-text" placeholder="내보낸 JSON이나 표를 붙여넣거나 파일을 불러오세요. 한 줄에 글 하나씩 적어도 돼요.&#10;${esc(ex[0])} https://blog.naver.com/${esc(DATA.site.blogId || "아이디")}/224… 2026-12-01&#10;${esc(ex[5])} https://blog.naver.com/…"></textarea>
+        <p class="hint" style="margin:0">글 번호(${esc(ex[0])}), 제목이나 키워드, 글 주소, 발행일 중 아는 것만 적으면 돼요. 캘린더에서 같은 글을 찾아 발행으로 바꾸고, 없는 글은 새로 추가해요. 이미 발행한 글을 되돌리지는 않아요.</p>
         <div class="row"><button class="btn" id="imp-preview" type="button">바뀌는 내용 미리 보기</button></div>
         <div id="imp-plan"></div>
       </div>
@@ -1553,12 +1696,19 @@ function openHist(open) {
     <p class="status-line" id="hist-msg" style="padding:0 14px 12px;margin:0"></p>`;
   $("hist-close").onclick = () => openHist(false);
   box.querySelectorAll("[data-fmt]").forEach(b => b.onclick = () => { state.histFmt = b.dataset.fmt; updateHist(); });
-  $("exp-copy").onclick = e => copyText($("exp-text").value, "발행 이력을 복사했어요. 메모장이나 다른 기기의 가져오기에 붙여넣으세요.", e.currentTarget, $("hist-msg"));
-  $("imp-preview").onclick = () => {
-    state.histPlan = planImport($("imp-text").value);
-    if (!state.histPlan.length) { state.histPlan = null; $("hist-msg").textContent = "붙여넣은 내용이 없어요."; }
-    renderPlan();
+  $("exp-copy").onclick = e => copyText($("exp-text").value, "발행 이력을 복사했어요. 다른 기기의 [불러오기] 칸에 붙여넣으세요.", e.currentTarget, $("hist-msg"));
+  $("exp-save").onclick = e => saveHistFile(e.currentTarget);
+  dlReady.then(d => { const b = $("exp-save"); if (b && d) b.hidden = false; });
+  $("imp-file").onchange = async e => {
+    const f = e.target.files?.[0]; e.target.value = "";
+    if (!f) return;
+    if (f.size > 5e6) { $("hist-msg").textContent = "파일이 너무 커요. 5MB 이하의 내보낸 파일을 골라 주세요."; return; }
+    try { $("imp-text").value = (await f.text()).replace(/^﻿/, ""); }
+    catch { $("hist-msg").textContent = "파일을 읽지 못했어요."; return; }
+    $("hist-msg").textContent = `'${f.name}'을 읽었어요. 아래에서 바뀌는 내용을 확인하고 적용하세요.`;
+    previewImport();
   };
+  $("imp-preview").onclick = previewImport;
   updateHist();
 }
 function updateHist() {

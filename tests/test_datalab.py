@@ -131,7 +131,7 @@ def test_cli_trends_update_writes_report_and_applies_peaks(tmp_path, monkeypatch
     assert cli.main(["--config", "config.toml", "--today", "2026-11-09", "trends", "update",
                      "--topic", "seedling", "--apply-peaks"]) == 0
     out = capsys.readouterr().out
-    assert "지금 쓰면 좋은 글감" in out and "데이터랩 수치가 거의 없는 키워드" in out and "API 호출 25회" in out
+    assert "지금 쓰면 좋은 글감" in out and "데이터랩 수치가 거의 없는 키워드" in out and "API 호출 34회" in out  # 134개 ÷ 4개씩
     report = read_trends(tmp_path / "keywords" / "trends.csv")
     assert len(report) == len(rows)
     first = rows[1]  # i=1 → 2월에 몰림

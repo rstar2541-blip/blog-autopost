@@ -121,7 +121,7 @@ lookahead_months = 1
 [topics.bmw]
 name = "BMW 관리·유지비 (Car Life)"
 label = "BMW 관리"
-csv = "keywords/04_bmw.csv"          # 꼬몽맘 글공방과 같은 파일 (상태를 함께 씀)
+csv = "keywords/carso/04_bmw.csv"
 platform = "naver"
 max_per_day = 1
 voice = "style/voice_carso.md"
