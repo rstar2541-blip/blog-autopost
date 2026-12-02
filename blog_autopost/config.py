@@ -56,6 +56,7 @@ class SiteConfig:
     own_example: str = ""                # '직접 쓰기' 키워드 칸의 예시
     own_title_example: str = ""          # '직접 쓰기' 제목 칸의 예시
     blog_id: str = ""                    # 네이버 블로그 아이디 (발행 주소 예시에 사용)
+    fact_check: str = ""                 # 초안에서 단정하지 말고 [확인 필요]로 둘 사실 종류. 비우면 기본 목록
     colors: dict = field(default_factory=dict)       # 밝은 화면 색 덮어쓰기 (예: leaf = "#1f5fa8")
     colors_dark: dict = field(default_factory=dict)  # 어두운 화면 색 덮어쓰기
     voices: list[VoiceConfig] = field(default_factory=list)
@@ -65,7 +66,13 @@ class SiteConfig:
 
 
 POST_TYPES = ("home", "mixed", "search")   # 홈판형, 혼합형, 검색형
-PACKAGE_KEYS = {"font", "font_css", "body_size", "heading_size", "hashtags", "images", "daily_goal", "post_types"}
+PACKAGE_KEYS = {"font", "font_css", "body_size", "heading_size", "hashtags", "images", "daily_goal", "post_types",
+                "cta", "titles"}
+TITLE_KEYS = {"home", "mixed", "search", "hooks", "quote"}   # [site.package.titles] 제목 예시
+PERSONA_KEYS = {"key", "label", "text", "topics", "voices", "role", "scenes"}
+ISSUE_KEYS = {"label", "name", "voice", "persona", "audience", "disclaimer",
+              "input_label", "placeholder", "memo_label", "memo_placeholder", "kinds"}
+ISSUE_KIND_KEYS = {"key", "label", "hint", "topic", "type", "example"}
 
 
 @dataclass
@@ -200,7 +207,21 @@ def _check_extras(site: SiteConfig, voice_keys: set[str], topic_keys: set[str]) 
         voice = site.issue.get("voice", "")
         if voice and voice not in voice_keys:
             raise ValueError(f"site.issue.voice '{voice}'가 site.voices에 없습니다: {sorted(voice_keys)}")
+        _unknown("site.issue", site.issue, ISSUE_KEYS)
         topic_keys = topic_keys | {"issue"}
+        kinds = site.issue.get("kinds", [])
+        for kind in kinds:
+            _unknown("site.issue.kinds", kind, ISSUE_KIND_KEYS)
+            for need in ("key", "label", "hint"):
+                if not kind.get(need):
+                    raise ValueError(f"site.issue.kinds 항목에 {need} 가 없습니다: {kind}")
+            if kind.get("topic") and kind["topic"] not in topic_keys:
+                raise ValueError(f"site.issue.kinds '{kind['key']}'의 주제 '{kind['topic']}'가 없습니다: {sorted(topic_keys)}")
+            if kind.get("type") and kind["type"] not in POST_TYPES:
+                raise ValueError(f"site.issue.kinds '{kind['key']}'의 type 은 {POST_TYPES} 중 하나여야 합니다: {kind['type']!r}")
+        keys = [k["key"] for k in kinds]
+        if len(keys) != len(set(keys)):
+            raise ValueError(f"site.issue.kinds의 key가 겹칩니다: {keys}")
     pkg = site.package
     if pkg:
         unknown = set(pkg) - PACKAGE_KEYS
@@ -214,8 +235,17 @@ def _check_extras(site: SiteConfig, voice_keys: set[str], topic_keys: set[str]) 
                 raise ValueError(f"site.package.post_types의 주제 '{key}'가 없습니다: {sorted(topic_keys)}")
             if kind not in POST_TYPES:
                 raise ValueError(f"site.package.post_types.{key} 는 {POST_TYPES} 중 하나여야 합니다: {kind!r}")
+        for prefix, rule in pkg.get("cta", {}).items():
+            if not isinstance(rule, str) or not rule.strip():
+                raise ValueError(f"site.package.cta.{prefix} 는 CTA 규칙 문장이어야 합니다: {rule!r}")
+        titles = pkg.get("titles", {})
+        _unknown("site.package.titles", titles, TITLE_KEYS)
+        for name, text in titles.items():
+            if not isinstance(text, str) or not text.strip():
+                raise ValueError(f"site.package.titles.{name} 는 문장이어야 합니다: {text!r}")
     seen = set()
     for p in site.personas:
+        _unknown("site.personas", p, PERSONA_KEYS)
         for need in ("key", "label", "text"):
             if not p.get(need):
                 raise ValueError(f"site.personas 항목에 {need} 가 없습니다: {p}")
@@ -225,3 +255,12 @@ def _check_extras(site: SiteConfig, voice_keys: set[str], topic_keys: set[str]) 
         for t in p.get("topics", []):
             if t not in topic_keys:
                 raise ValueError(f"site.personas '{p['key']}'의 주제 '{t}'가 없습니다: {sorted(topic_keys)}")
+        for v in p.get("voices", []):
+            if v not in voice_keys:
+                raise ValueError(f"site.personas '{p['key']}'의 화자 '{v}'가 site.voices에 없습니다: {sorted(voice_keys)}")
+
+
+def _unknown(where: str, table: dict, allowed: set[str]) -> None:
+    extra = set(table) - allowed
+    if extra:
+        raise ValueError(f"{where}에 모르는 항목이 있습니다: {sorted(extra)} (쓸 수 있는 것: {sorted(allowed)})")

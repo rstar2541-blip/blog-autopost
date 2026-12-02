@@ -30,14 +30,14 @@ jobs:
       - name: 초안 만들기
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          WP_BMW_URL: ${{ secrets.WP_BMW_URL }}
-          WP_BMW_USER: ${{ secrets.WP_BMW_USER }}
-          WP_BMW_APP_PASSWORD: ${{ secrets.WP_BMW_APP_PASSWORD }}
+          WP_LS_URL: ${{ secrets.WP_LS_URL }}
+          WP_LS_USER: ${{ secrets.WP_LS_USER }}
+          WP_LS_APP_PASSWORD: ${{ secrets.WP_LS_APP_PASSWORD }}
         run: |
           # API 키가 등록돼 있으면 Claude로 초안 작성, 없으면 무료 뼈대 초안
           if [ -n "$ANTHROPIC_API_KEY" ]; then ENGINE=claude; else ENGINE=template; fi
           UPLOAD=""
-          if [ -n "$WP_BMW_URL" ]; then UPLOAD="--upload"; fi
+          if [ -n "$WP_LS_URL" ]; then UPLOAD="--upload"; fi
           TZ=Asia/Seoul python -m blog_autopost --today "$(TZ=Asia/Seoul date +%F)" daily --engine "$ENGINE" $UPLOAD
 
       - name: 커밋

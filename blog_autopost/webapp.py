@@ -50,16 +50,38 @@ def build_data(cfg: Config) -> dict:
         topics.append({"key": "issue", "name": i.get("name", i["label"]), "label": i["label"],
                        "persona": i["persona"], "audience": i["audience"], "disclaimer": i.get("disclaimer", ""),
                        "voice": i.get("voice", ""), "issue": True})
+    personas = [{"key": p["key"], "label": p["label"], "text": p["text"], "topics": list(p.get("topics", [])),
+                 "voices": list(p.get("voices", [])), "role": p.get("role", ""), "scenes": p.get("scenes", "")}
+                for p in site.personas]
     return {"built": date.today().isoformat(), "site": {"name": site.name, "memoExample": site.memo_example,
                                                         "ownExample": site.own_example,
                                                         "ownTitleExample": site.own_title_example,
                                                         "blogId": site.blog_id,
+                                                        "factCheck": site.fact_check or DEFAULT_FACT_CHECK,
                                                         "package": package_data(cfg),
-                                                        "personas": [{"key": p["key"], "label": p["label"], "text": p["text"],
-                                                                      "topics": list(p.get("topics", []))}
-                                                                     for p in site.personas],
-                                                        "issue": bool(site.issue)},
+                                                        "personas": personas,
+                                                        "issue": issue_data(cfg)},
             "topics": topics, "keywords": rows, "voices": voices, "trends": trends, "trendMeta": trend_meta}
+
+
+DEFAULT_FACT_CHECK = "가격, 비율, 법령, 제도 요건, 한도, 신고 기한, 차량 사양"
+# 실시간 이슈 화면 문구 기본값 (크리에이터 어드바이저 트렌드 키워드를 붙여넣는 카쏘 글공방 방식)
+ISSUE_TEXT = {"input_label": "크리에이터 어드바이저 '실시간 유입/트렌드'에서 본 키워드",
+              "placeholder": "한 줄에 하나씩 붙여넣으세요. 순위 숫자와 ▲▼ 표시는 알아서 지워요.",
+              "memo_label": "무슨 이슈인지 한 줄 (선택)",
+              "memo_placeholder": "예: 오늘 발표된 ○○ 지원 확대 뉴스"}
+
+
+def issue_data(cfg: Config) -> dict | bool:
+    """[site.issue] 를 화면용 값으로. 없으면 False (실시간 이슈 탭이 꺼짐)."""
+    i = cfg.site.issue
+    if not i:
+        return False
+    text = {k: i.get(k) or v for k, v in ISSUE_TEXT.items()}
+    return {"label": i["label"], "inputLabel": text["input_label"], "placeholder": text["placeholder"],
+            "memoLabel": text["memo_label"], "memoPlaceholder": text["memo_placeholder"],
+            "kinds": [{"key": k["key"], "label": k["label"], "hint": k["hint"], "topic": k.get("topic", ""),
+                       "type": k.get("type", ""), "example": k.get("example", "")} for k in i.get("kinds", [])]}
 
 
 def package_data(cfg: Config) -> dict | None:
@@ -71,7 +93,10 @@ def package_data(cfg: Config) -> dict | None:
             "fontCss": p.get("font_css", '"나눔손글씨 바른히피", "NanumBarunhipi"'),
             "bodySize": p.get("body_size", 15), "headingSize": p.get("heading_size", 19),
             "hashtags": p.get("hashtags", 8), "images": p.get("images", 3),
-            "dailyGoal": p.get("daily_goal", 0), "types": dict(p.get("post_types", {}))}
+            "dailyGoal": p.get("daily_goal", 0), "types": dict(p.get("post_types", {})),
+            # 수익 연결(monetize) 앞부분 → CTA 규칙. {지역} 은 [author] region
+            "cta": {prefix: rule.replace("{지역}", cfg.region or "우리 지역") for prefix, rule in p.get("cta", {}).items()},
+            "titles": dict(p.get("titles", {}))}
 
 
 def theme_css(cfg: Config) -> str:
