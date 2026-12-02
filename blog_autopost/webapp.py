@@ -45,11 +45,33 @@ def build_data(cfg: Config) -> dict:
     site = cfg.site
     voices = [{"key": v.key, "label": v.label, "greeting": v.greeting, "center": v.center,
                "note": v.note, "text": v.text} for v in site.voices]
+    if site.issue:  # 실시간 이슈 글감은 이 가상 주제에 들어감 (CSV 없음)
+        i = site.issue
+        topics.append({"key": "issue", "name": i.get("name", i["label"]), "label": i["label"],
+                       "persona": i["persona"], "audience": i["audience"], "disclaimer": i.get("disclaimer", ""),
+                       "voice": i.get("voice", ""), "issue": True})
     return {"built": date.today().isoformat(), "site": {"name": site.name, "memoExample": site.memo_example,
                                                         "ownExample": site.own_example,
                                                         "ownTitleExample": site.own_title_example,
-                                                        "blogId": site.blog_id},
+                                                        "blogId": site.blog_id,
+                                                        "package": package_data(cfg),
+                                                        "personas": [{"key": p["key"], "label": p["label"], "text": p["text"],
+                                                                      "topics": list(p.get("topics", []))}
+                                                                     for p in site.personas],
+                                                        "issue": bool(site.issue)},
             "topics": topics, "keywords": rows, "voices": voices, "trends": trends, "trendMeta": trend_meta}
+
+
+def package_data(cfg: Config) -> dict | None:
+    """[site.package] 를 화면용 값으로. 없으면 None (글 유형·제목 후보·발행 패키지 화면이 꺼짐)."""
+    p = cfg.site.package
+    if not p:
+        return None
+    return {"font": p.get("font", "바른히피"),
+            "fontCss": p.get("font_css", '"나눔손글씨 바른히피", "NanumBarunhipi"'),
+            "bodySize": p.get("body_size", 15), "headingSize": p.get("heading_size", 19),
+            "hashtags": p.get("hashtags", 8), "images": p.get("images", 3),
+            "dailyGoal": p.get("daily_goal", 0), "types": dict(p.get("post_types", {}))}
 
 
 def theme_css(cfg: Config) -> str:
